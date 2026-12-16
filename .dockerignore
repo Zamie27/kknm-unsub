@@ -1,0 +1,9 @@
+.git
+node_modules
+vendor
+public/build
+public/hot
+storage/logs/*
+bootstrap/cache/*.php
+database/*.sqlite
+.ai-memory

@@ -1,0 +1,32 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+        container_name: kknm-app
+        restart: unless-stopped
+        working_dir: /var/www/html
+        ports:
+            - '5173:5173'
+        volumes:
+            - ./:/var/www/html
+        networks:
+            - kknm-network
+
+    nginx:
+        image: nginx:alpine
+        container_name: kknm-nginx
+        restart: unless-stopped
+        ports:
+            - '8000:80'
+        volumes:
+            - ./:/var/www/html
+            - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro
+        depends_on:
+            - app
+        networks:
+            - kknm-network
+
+networks:
+    kknm-network:
+        driver: bridge
