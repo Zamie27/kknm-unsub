@@ -1,0 +1,22 @@
+{
+    "name": "KKNM UNSUB — Sistem Informasi Manajemen Posko",
+    "short_name": "KKNM UNSUB",
+    "description": "Sistem Informasi Manajemen Posko KKNM Berbasis Web Universitas Subang",
+    "start_url": "/dashboard",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#0f766e",
+    "icons": [
+        {
+            "src": "/apple-touch-icon.png",
+            "sizes": "180x180",
+            "type": "image/png"
+        },
+        {
+            "src": "/favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        }
+    ]
+}

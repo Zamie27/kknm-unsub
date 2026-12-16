@@ -4,8 +4,14 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
+import { vuetify } from '@/plugins/vuetify';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'KKNM UNSUB';
+
+function sinkronkanTemaVuetify(): void {
+    const isDark = document.documentElement.classList.contains('dark');
+    void vuetify.theme.change(isDark ? 'dark' : 'light');
+}
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -22,6 +28,7 @@ void createInertiaApp({
         }
     },
     withApp: (app) => {
+        app.use(vuetify);
         app.directive('focus', {
             mounted: (el: HTMLElement, shouldFocus) => {
                 if (shouldFocus.value !== false) {
@@ -31,12 +38,27 @@ void createInertiaApp({
         });
     },
     progress: {
-        color: '#4B5563',
+        color: '#0f766e',
     },
 });
 
-// This will set light / dark mode on page load...
 initializeTheme();
+sinkronkanTemaVuetify();
 
-// This will listen for flash toast data from the server...
+if (typeof MutationObserver !== 'undefined') {
+    const observer = new MutationObserver(sinkronkanTemaVuetify);
+    observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+    });
+}
+
 initializeFlashToast();
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {
+            // Abaikan bila SW tidak didukung di konteks non-HTTPS
+        });
+    });
+}
