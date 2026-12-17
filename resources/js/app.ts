@@ -10,6 +10,7 @@ const appName = import.meta.env.VITE_APP_NAME || 'KKNM UNSUB';
 
 function sinkronkanTemaVuetify(): void {
     const isDark = document.documentElement.classList.contains('dark');
+    document.documentElement.dataset.colorScheme = isDark ? 'dark' : 'light';
     void vuetify.theme.change(isDark ? 'dark' : 'light');
 }
 

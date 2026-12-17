@@ -27,7 +27,7 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Masuk - KKNM UNSUB" />
+    <Head title="Masuk" />
 
     <div
         v-if="status"
@@ -36,7 +36,11 @@ defineProps<{
         {{ status }}
     </div>
 
-    <PasskeyVerify />
+    <PasskeyVerify
+        label="Masuk dengan Passkey"
+        loading-label="Memverifikasi Passkey..."
+        separator="Atau masuk dengan email"
+    />
 
     <Form
         v-bind="store.form()"

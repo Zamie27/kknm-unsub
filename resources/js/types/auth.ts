@@ -42,7 +42,6 @@ export type User = {
 export type Auth = {
     user: User;
     peran: PeranPengguna | null;
-    punyaPasskey: boolean;
 };
 
 export type FlashMessage = {

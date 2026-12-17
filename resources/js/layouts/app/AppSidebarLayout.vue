@@ -7,6 +7,7 @@ import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import { Toaster } from '@/components/ui/sonner';
+import { useAppearance } from '@/composables/useAppearance';
 import type { BreadcrumbItem } from '@/types';
 
 type Props = {
@@ -18,6 +19,7 @@ withDefaults(defineProps<Props>(), {
 });
 
 const page = usePage();
+const { resolvedAppearance } = useAppearance();
 
 watch(
     () => page.props.flash,
@@ -34,7 +36,7 @@ watch(
 </script>
 
 <template>
-    <v-app style="background: transparent">
+    <v-app :theme="resolvedAppearance">
         <AppShell variant="sidebar">
             <AppSidebar />
             <AppContent variant="sidebar" class="min-w-0 overflow-x-clip">

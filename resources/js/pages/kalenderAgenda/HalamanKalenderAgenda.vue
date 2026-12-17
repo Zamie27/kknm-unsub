@@ -4,6 +4,8 @@ import dayGridPlugin from '@fullcalendar/vue3/daygrid';
 import interactionPlugin from '@fullcalendar/vue3/interaction';
 import listPlugin from '@fullcalendar/vue3/list';
 import '@fullcalendar/vue3/skeleton.css';
+import classicTheme from '@fullcalendar/vue3/themes/classic';
+import '@fullcalendar/vue3/themes/classic/palette.css';
 import '@fullcalendar/vue3/themes/classic/theme.css';
 import timeGridPlugin from '@fullcalendar/vue3/timegrid';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
@@ -123,7 +125,13 @@ function hapusAgenda(item: AgendaItem): void {
 }
 
 const opsiKalender = computed(() => ({
-    plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
+    plugins: [
+        classicTheme,
+        dayGridPlugin,
+        timeGridPlugin,
+        listPlugin,
+        interactionPlugin,
+    ],
     initialView: 'dayGridMonth',
     locale: 'id',
     headerToolbar: {

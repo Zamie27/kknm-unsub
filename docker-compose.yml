@@ -10,6 +10,10 @@ services:
             - '5173:5173'
         volumes:
             - ./:/var/www/html
+            - kknm-vendor:/var/www/html/vendor
+            - kknm-storage-framework:/var/www/html/storage/framework
+            - ./docker/php/opcache.ini:/usr/local/etc/php/conf.d/opcache.ini:ro
+            - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
         networks:
             - kknm-network
 
@@ -26,6 +30,10 @@ services:
             - app
         networks:
             - kknm-network
+
+volumes:
+    kknm-vendor:
+    kknm-storage-framework:
 
 networks:
     kknm-network:

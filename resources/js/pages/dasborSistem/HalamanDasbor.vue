@@ -81,7 +81,7 @@ const peran = computed(() => page.props.auth.peran);
                         user.custom_role?.display_name ?? peran ?? '-'
                     }}</strong>
                     <span v-if="user.posko">
-                        • Posko {{ user.posko.nama_posko }}
+                        • {{ user.posko.nama_posko }}
                     </span>
                 </p>
             </div>

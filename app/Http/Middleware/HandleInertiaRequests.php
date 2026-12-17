@@ -24,7 +24,11 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
         if ($user) {
-            $user->loadMissing(['customRole', 'posko', 'division']);
+            $user->loadMissing([
+                'customRole:id,name,display_name',
+                'posko',
+                'division:id,name',
+            ]);
         }
 
         return [
@@ -33,7 +37,6 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
                 'peran' => $user?->namaPeran(),
-                'punyaPasskey' => $user ? $user->passkeys()->exists() : false,
             ],
             'flash' => [
                 'sukses' => fn () => $request->session()->get('sukses'),

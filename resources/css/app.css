@@ -1,8 +1,11 @@
+@charset "UTF-8";
+
+@layer theme, base, vuetify-core, components, vuetify-components, vuetify-overrides, utilities, vuetify-utilities, vuetify-final;
+
+@import 'tailwindcss';
+@import 'tw-animate-css';
 @import 'vuetify/styles';
 @import 'leaflet/dist/leaflet.css';
-@import 'tailwindcss';
-
-@import 'tw-animate-css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -64,82 +67,158 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
+    --background: #f8fafc;
+    --foreground: #0f172a;
+    --card: #ffffff;
+    --card-foreground: #0f172a;
+    --popover: #ffffff;
+    --popover-foreground: #0f172a;
+    --primary: #0f766e;
+    --primary-foreground: #ffffff;
+    --secondary: #e2e8f0;
+    --secondary-foreground: #0f172a;
+    --muted: #f1f5f9;
+    --muted-foreground: #475569;
+    --accent: #f1f5f9;
+    --accent-foreground: #0f172a;
+    --destructive: #dc2626;
+    --destructive-foreground: #ffffff;
+    --border: #e2e8f0;
+    --input: #cbd5e1;
+    --ring: #0f766e;
+    --chart-1: #0f766e;
+    --chart-2: #0284c7;
+    --chart-3: #d97706;
+    --chart-4: #15803d;
+    --chart-5: #7c3aed;
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+    --sidebar: #ffffff;
+    --sidebar-foreground: #0f172a;
+    --sidebar-primary: #0f766e;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f0fdfa;
+    --sidebar-accent-foreground: #0f766e;
+    --sidebar-border: #e2e8f0;
+    --sidebar-ring: #0f766e;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    --background: #0b1120;
+    --foreground: #f1f5f9;
+    --card: #111827;
+    --card-foreground: #f1f5f9;
+    --popover: #111827;
+    --popover-foreground: #f1f5f9;
+    --primary: #14b8a6;
+    --primary-foreground: #042f2e;
+    --secondary: #1e293b;
+    --secondary-foreground: #f1f5f9;
+    --muted: #1e293b;
+    --muted-foreground: #94a3b8;
+    --accent: #1e293b;
+    --accent-foreground: #f1f5f9;
+    --destructive: #ef4444;
+    --destructive-foreground: #ffffff;
+    --border: #1e293b;
+    --input: #334155;
+    --ring: #14b8a6;
+    --chart-1: #2dd4bf;
+    --chart-2: #38bdf8;
+    --chart-3: #fbbf24;
+    --chart-4: #4ade80;
+    --chart-5: #a78bfa;
+    --sidebar: #0f172a;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-primary: #14b8a6;
+    --sidebar-primary-foreground: #042f2e;
+    --sidebar-accent: #134e4a;
+    --sidebar-accent-foreground: #ccfbf1;
+    --sidebar-border: #1e293b;
+    --sidebar-ring: #14b8a6;
 }
 
 @layer base {
     * {
-        @apply border-border outline-ring/50;
+        border-color: var(--border);
     }
 
     body {
-        @apply bg-background text-foreground;
+        background-color: var(--background);
+        color: var(--foreground);
     }
+}
+
+/* Penyelarasan Vuetify 3 agar menyatu mulus dengan sidebar & tema Light/Dark */
+.v-application {
+    background: transparent !important;
+    color: var(--foreground) !important;
+    font-family: var(--font-sans) !important;
+}
+
+.v-application__wrap {
+    min-height: 100dvh;
+}
+
+.v-btn {
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font-weight: 500 !important;
+}
+
+.v-card {
+    background-color: var(--card) !important;
+    color: var(--card-foreground) !important;
+}
+
+.v-card--variant-outlined {
+    border-color: var(--border) !important;
+}
+
+.v-dialog .v-card {
+    background-color: var(--card) !important;
+    box-shadow:
+        0 20px 25px -5px rgb(0 0 0 / 0.25),
+        0 8px 10px -6px rgb(0 0 0 / 0.2) !important;
+}
+
+.v-table {
+    background: transparent !important;
+}
+
+.v-table > .v-table__wrapper > table > thead > tr > th {
+    font-weight: 600 !important;
+    color: var(--muted-foreground) !important;
+    white-space: nowrap;
+}
+
+/* Penyelarasan FullCalendar v7 untuk Light & Dark mode */
+.fc {
+    --fc-classic-primary: var(--primary);
+    --fc-classic-primary-foreground: var(--primary-foreground);
+    --fc-classic-button: var(--primary);
+    --fc-classic-button-border: var(--primary);
+    --fc-classic-button-strong: #115e59;
+    --fc-classic-button-strong-border: #115e59;
+    --fc-classic-button-foreground: var(--primary-foreground);
+    --fc-classic-background: var(--card);
+    --fc-classic-foreground: var(--foreground);
+    --fc-classic-muted-foreground: var(--muted-foreground);
+    --fc-classic-border: var(--border);
+    --fc-classic-strong-border: var(--input);
+    --fc-classic-today: color-mix(in srgb, var(--primary) 14%, transparent);
+    color: var(--foreground);
+}
+
+.dark .fc {
+    --fc-classic-background: var(--card);
+    --fc-classic-faint: rgb(255 255 255 / 0.04);
+    --fc-classic-muted: rgb(255 255 255 / 0.08);
+    --fc-classic-strong: rgb(255 255 255 / 0.14);
+    --fc-classic-foreground: var(--foreground);
+    --fc-classic-faint-foreground: #64748b;
+    --fc-classic-muted-foreground: var(--muted-foreground);
+    --fc-classic-border: var(--border);
+    --fc-classic-strong-border: var(--input);
+    --fc-classic-button-strong: #0d9488;
+    --fc-classic-button-strong-border: #0d9488;
 }
