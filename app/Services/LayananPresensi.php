@@ -127,7 +127,7 @@ class LayananPresensi
         // 5. Validasi pengikatan perangkat (anti titip login)
         $deviceId = trim($data['device_id']);
         $perangkatDipakaiAkunLain = Attendance::query()
-            ->whereDate('date', $tanggalHariIni)
+            ->padaTanggal($tanggalHariIni)
             ->where('device_id', $deviceId)
             ->where('user_id', '!=', $user->id)
             ->exists();
@@ -173,7 +173,7 @@ class LayananPresensi
 
             $existing = Attendance::query()
                 ->where('user_id', $user->id)
-                ->whereDate('date', $tanggalHariIni)
+                ->padaTanggal($tanggalHariIni)
                 ->lockForUpdate()
                 ->first();
 

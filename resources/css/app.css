@@ -4,8 +4,8 @@
 
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'vuetify/styles';
-@import 'leaflet/dist/leaflet.css';
+@import 'vuetify/styles/core';
+@import 'vuetify/styles/utilities';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -185,7 +185,7 @@
     background: transparent !important;
 }
 
-.v-table > .v-table__wrapper > table > thead > tr > th {
+.v-table>.v-table__wrapper>table>thead>tr>th {
     font-weight: 600 !important;
     color: var(--muted-foreground) !important;
     white-space: nowrap;

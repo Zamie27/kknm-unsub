@@ -21,11 +21,8 @@ class MonitoringEvaluasiDplController extends Controller
         $user = $request->user();
         abort_if(! $user, 403);
 
-        $poskoIds = $user->daftarPoskoIdYangDiakses();
-        $daftarPosko = PoskoSetting::query()
-            ->whereIn('id', $poskoIds)
-            ->orderBy('nama_posko')
-            ->get(['id', 'nama_posko', 'desa', 'kecamatan', 'radius_meter']);
+        $daftarPosko = $user->daftarPoskoYangDiakses(['id', 'nama_posko', 'desa', 'kecamatan', 'radius_meter']);
+        $poskoIds = $daftarPosko->pluck('id')->all();
 
         $poskoAktifId = $request->integer('posko_id') ?: ($daftarPosko->first()->id ?? null);
         if ($poskoAktifId && ! in_array($poskoAktifId, $poskoIds, true)) {

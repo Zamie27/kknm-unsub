@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -157,5 +158,30 @@ class User extends Authenticatable implements PasskeyUser
         }
 
         return $this->posko_id ? [$this->posko_id] : [];
+    }
+
+    /**
+     * Daftar posko yang boleh diakses pengguna dalam 1 kueri.
+     *
+     * @param  list<string>  $columns
+     * @return EloquentCollection<int, PoskoSetting>
+     */
+    public function daftarPoskoYangDiakses(array $columns = ['id', 'nama_posko']): EloquentCollection
+    {
+        $query = PoskoSetting::query()->orderBy('nama_posko');
+
+        if ($this->adalahAdmin()) {
+            return $query->get($columns);
+        }
+
+        if ($this->adalahDpl()) {
+            return $query->where('dpl_id', $this->id)->get($columns);
+        }
+
+        if (! $this->posko_id) {
+            return new EloquentCollection;
+        }
+
+        return $query->where('id', $this->posko_id)->get($columns);
     }
 }

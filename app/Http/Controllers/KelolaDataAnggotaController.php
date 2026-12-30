@@ -25,7 +25,7 @@ class KelolaDataAnggotaController extends Controller
             ->when($poskoId, fn ($q) => $q->where('posko_id', $poskoId))
             ->when($peranFilter, fn ($q) => $q->whereHas('customRole', fn ($r) => $r->where('name', $peranFilter)))
             ->orderBy('name')
-            ->get();
+            ->get(['id', 'name', 'email', 'npm_or_nidn', 'custom_role_id', 'posko_id', 'division_id', 'is_verified', 'device_id']);
 
         $daftarPeran = CustomRole::query()->orderBy('id')->get(['id', 'name', 'display_name']);
         $daftarPosko = PoskoSetting::query()->orderBy('nama_posko')->get(['id', 'nama_posko']);

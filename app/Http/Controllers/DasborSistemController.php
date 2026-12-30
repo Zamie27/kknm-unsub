@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\CashDue;
 use App\Models\CashDueUser;
 use App\Models\Event;
 use App\Models\Finance;
 use App\Models\Logbook;
-use App\Models\PoskoSetting;
 use App\Models\ProgramKerja;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,45 +20,64 @@ class DasborSistemController extends Controller
         $user = $request->user();
         abort_if(! $user, 403);
 
-        $poskoIds = $user->daftarPoskoIdYangDiakses();
+        $daftarPosko = $user->daftarPoskoYangDiakses(['id', 'nama_posko', 'desa', 'kecamatan', 'radius_meter', 'dpl_id']);
+        $daftarPosko->load('dpl:id,name');
+        $daftarPosko->loadCount(['anggota', 'programKerjas']);
+        $poskoIds = $daftarPosko->pluck('id')->all();
 
-        $totalPemasukan = (int) Finance::query()->whereIn('posko_id', $poskoIds)->where('type', 'income')->sum('amount');
-        $totalPengeluaran = (int) Finance::query()->whereIn('posko_id', $poskoIds)->where('type', 'expense')->sum('amount');
+        $hariIni = now()->toDateString();
 
-        $presensiHariIni = Attendance::query()
-            ->whereIn('posko_id', $poskoIds)
-            ->whereDate('date', now()->toDateString())
-            ->count();
+        if ($poskoIds === []) {
+            $totalPemasukan = 0;
+            $totalPengeluaran = 0;
+            $presensiHariIni = 0;
+            $logbookMenunggu = 0;
+            $tagihanBelumLunas = 0;
+            $rataProgresProker = 0;
+            $agendaMendatang = collect();
+        } else {
+            $rekapKas = Finance::query()
+                ->whereIn('posko_id', $poskoIds)
+                ->selectRaw("COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) as total_pemasukan, COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) as total_pengeluaran")
+                ->first();
 
-        $logbookMenunggu = Logbook::query()
-            ->whereIn('posko_id', $poskoIds)
-            ->where('verification_status', 'pending')
-            ->count();
+            $totalPemasukan = (int) ($rekapKas?->getAttribute('total_pemasukan') ?? 0);
+            $totalPengeluaran = (int) ($rekapKas?->getAttribute('total_pengeluaran') ?? 0);
 
-        $tagihanBelumLunas = $user->adalahMahasiswa()
-            ? CashDueUser::query()->where('user_id', $user->id)->where('status', '!=', 'paid')->count()
-            : CashDueUser::query()->whereHas('cashDue', fn ($q) => $q->whereIn('posko_id', $poskoIds))->where('status', '!=', 'paid')->count();
+            $presensiHariIni = Attendance::query()
+                ->whereIn('posko_id', $poskoIds)
+                ->padaTanggal($hariIni)
+                ->count();
 
-        $rataProgresProker = (int) round((float) ProgramKerja::query()->whereIn('posko_id', $poskoIds)->avg('progress_percent'));
+            $logbookMenunggu = Logbook::query()
+                ->whereIn('posko_id', $poskoIds)
+                ->where('verification_status', 'pending')
+                ->count();
 
-        $agendaMendatang = Event::query()
-            ->with(['posko:id,nama_posko', 'division:id,name'])
-            ->whereIn('posko_id', $poskoIds)
-            ->where('end_datetime', '>=', now())
-            ->orderBy('start_datetime')
-            ->limit(5)
-            ->get();
+            $tagihanBelumLunas = $user->adalahMahasiswa()
+                ? CashDueUser::query()->where('user_id', $user->id)->where('status', '!=', 'paid')->count()
+                : CashDueUser::query()
+                    ->whereIn('cash_due_id', CashDue::query()->whereIn('posko_id', $poskoIds)->select('id'))
+                    ->where('status', '!=', 'paid')
+                    ->count();
 
-        $daftarPosko = PoskoSetting::query()
-            ->with('dpl:id,name')
-            ->withCount(['anggota', 'programKerjas'])
-            ->whereIn('id', $poskoIds)
-            ->orderBy('nama_posko')
-            ->get();
+            $rataProgresProker = (int) round((float) ProgramKerja::query()->whereIn('posko_id', $poskoIds)->avg('progress_percent'));
+
+            $agendaMendatang = Event::query()
+                ->with(['posko:id,nama_posko', 'division:id,name'])
+                ->whereIn('posko_id', $poskoIds)
+                ->where('end_datetime', '>=', now())
+                ->orderBy('start_datetime')
+                ->limit(5)
+                ->get(['id', 'posko_id', 'division_id', 'title', 'location', 'start_datetime', 'end_datetime']);
+        }
 
         $presensiSayaHariIni = $user->adalahDpl()
             ? null
-            : Attendance::query()->where('user_id', $user->id)->whereDate('date', now()->toDateString())->first();
+            : Attendance::query()
+                ->where('user_id', $user->id)
+                ->padaTanggal($hariIni)
+                ->first(['id', 'check_in_at', 'check_out_at', 'distance_meter', 'status']);
 
         return Inertia::render('dasborSistem/HalamanDasbor', [
             'ringkasan' => [

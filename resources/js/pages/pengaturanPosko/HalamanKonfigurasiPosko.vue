@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import AturKonfigurasiPoskoController from '@/actions/App/Http/Controllers/AturKonfigurasiPoskoController';
 

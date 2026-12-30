@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PoskoSetting;
 use App\Models\ProgramKerja;
 use App\Models\ProkerDocument;
 use App\Services\LayananMinio;
@@ -24,8 +23,8 @@ class KelolaDokumenController extends Controller
         $user = $request->user();
         abort_if(! $user, 403);
 
-        $poskoIds = $user->daftarPoskoIdYangDiakses();
-        $daftarPosko = PoskoSetting::query()->whereIn('id', $poskoIds)->orderBy('nama_posko')->get(['id', 'nama_posko']);
+        $daftarPosko = $user->daftarPoskoYangDiakses(['id', 'nama_posko']);
+        $poskoIds = $daftarPosko->pluck('id')->all();
         $poskoAktifId = $request->integer('posko_id') ?: ($user->posko_id ?? $daftarPosko->first()?->id);
         if ($poskoAktifId && ! in_array($poskoAktifId, $poskoIds, true)) {
             abort(403);
@@ -36,11 +35,12 @@ class KelolaDokumenController extends Controller
             : collect();
 
         $prokerFilter = $request->integer('program_kerja_id') ?: null;
+        $prokerIds = $daftarProker->pluck('id')->all();
 
-        $daftarDokumen = $poskoAktifId
+        $daftarDokumen = ($poskoAktifId && $prokerIds !== [])
             ? ProkerDocument::query()
                 ->with(['programKerja:id,title,posko_id', 'pengunggah:id,name'])
-                ->whereHas('programKerja', fn ($q) => $q->where('posko_id', $poskoAktifId))
+                ->whereIn('program_kerja_id', $prokerIds)
                 ->when($prokerFilter, fn ($q) => $q->where('program_kerja_id', $prokerFilter))
                 ->orderByDesc('created_at')
                 ->get()

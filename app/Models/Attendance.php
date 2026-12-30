@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -58,6 +60,21 @@ class Attendance extends Model
             'akurasi_meter' => 'float',
             'passkey_verified' => 'boolean',
         ];
+    }
+
+    /**
+     * Gunakan kesetaraan langsung agar indeks B-tree MySQL/MariaDB terpakai; fallback whereDate di SQLite.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopePadaTanggal(Builder $query, string $tanggal): Builder
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            return $query->whereDate('date', $tanggal);
+        }
+
+        return $query->where('date', $tanggal);
     }
 
     /**

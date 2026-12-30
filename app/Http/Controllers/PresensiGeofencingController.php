@@ -24,11 +24,12 @@ class PresensiGeofencingController extends Controller
     {
         $user = $request->user();
         abort_if(! $user, 403);
-        $user->loadMissing(['posko', 'division']);
+
+        $pengaturanPosko = $user->posko_id ? PoskoSetting::query()->find($user->posko_id) : null;
 
         $presensiHariIni = Attendance::query()
             ->where('user_id', $user->id)
-            ->whereDate('date', now()->toDateString())
+            ->padaTanggal(now()->toDateString())
             ->first();
 
         $riwayatPresensi = Attendance::query()
@@ -41,7 +42,7 @@ class PresensiGeofencingController extends Controller
         $passkeyTerkonfirmasi = is_int($confirmedAt) && (time() - $confirmedAt) <= LayananPresensi::MASA_BERLAKU_PASSKEY_DETIK;
 
         return Inertia::render('presensiGeofencing/HalamanPresensi', [
-            'pengaturanPosko' => $user->posko,
+            'pengaturanPosko' => $pengaturanPosko,
             'presensiHariIni' => $presensiHariIni,
             'riwayatPresensi' => $riwayatPresensi,
             'tokenAwal' => $request->string('token')->toString() ?: null,

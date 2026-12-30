@@ -16,7 +16,7 @@ class PastikanPeran
             abort(403, 'Akses ditolak.');
         }
 
-        $user->loadMissing('customRole');
+        $user->loadMissing('customRole:id,name,display_name');
 
         if (! in_array($user->namaPeran(), $daftarPeran, true)) {
             abort(403, 'Anda tidak memiliki hak akses untuk halaman ini.');

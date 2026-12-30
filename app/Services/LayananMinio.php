@@ -56,8 +56,6 @@ class LayananMinio
             return;
         }
 
-        if (Storage::disk('s3')->exists($objectKey)) {
-            Storage::disk('s3')->delete($objectKey);
-        }
+        Storage::disk('s3')->delete($objectKey);
     }
 }

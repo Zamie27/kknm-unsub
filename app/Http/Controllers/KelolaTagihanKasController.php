@@ -65,12 +65,17 @@ class KelolaTagihanKasController extends Controller
             ->whereHas('customRole', fn ($q) => $q->whereIn('name', [CustomRole::MAHASISWA, CustomRole::ADMIN]))
             ->pluck('id');
 
-        foreach ($anggotaIds as $anggotaId) {
-            CashDueUser::query()->create([
-                'cash_due_id' => $tagihan->id,
-                'user_id' => $anggotaId,
-                'status' => 'unpaid',
-            ]);
+        $now = now();
+        $rows = $anggotaIds->map(static fn ($anggotaId): array => [
+            'cash_due_id' => $tagihan->id,
+            'user_id' => $anggotaId,
+            'status' => 'unpaid',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->all();
+
+        if ($rows !== []) {
+            CashDueUser::query()->insert($rows);
         }
 
         return back()->with('sukses', "Tagihan iuran dibuat untuk {$anggotaIds->count()} anggota.");

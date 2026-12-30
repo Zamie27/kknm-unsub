@@ -27,9 +27,15 @@ const props = defineProps<{
     daftarPosko: PoskoOpsi[];
     poskoAktifId: number | null;
     namaAlbum: string | null;
-    daftarMedia: MediaItem[];
-    galatImmich: string | null;
+    galeri?: {
+        media: MediaItem[];
+        galat: string | null;
+    };
 }>();
+
+const daftarMedia = computed(() => props.galeri?.media ?? []);
+const galatImmich = computed(() => props.galeri?.galat ?? null);
+const sedangMemuat = computed(() => props.galeri === undefined);
 
 const page = usePage();
 const peran = computed(() => page.props.auth.peran);
@@ -71,12 +77,17 @@ function kirimMedia(): void {
 function hapusMedia(item: MediaItem): void {
     if (!confirm(`Hapus media "${item.originalFileName}" dari server Immich?`))
         return;
-    router.delete(GaleriKegiatanController.hapus.url(item.id), {
-        preserveScroll: true,
-        onSuccess: () => {
-            mediaPratinjau.value = null;
+    router.delete(
+        GaleriKegiatanController.hapus.url(item.id, {
+            query: props.poskoAktifId ? { posko_id: props.poskoAktifId } : {},
+        }),
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                mediaPratinjau.value = null;
+            },
         },
-    });
+    );
 }
 </script>
 
@@ -117,7 +128,15 @@ function hapusMedia(item: MediaItem): void {
             </div>
         </div>
 
-        <v-alert v-if="galatImmich" type="warning" variant="tonal">
+        <v-progress-linear
+            v-if="sedangMemuat"
+            indeterminate
+            color="primary"
+            height="4"
+            rounded
+        />
+
+        <v-alert v-else-if="galatImmich" type="warning" variant="tonal">
             {{ galatImmich }}
         </v-alert>
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { usePasskeyVerify } from '@laravel/passkeys/vue';
-import { Html5Qrcode } from 'html5-qrcode';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import PresensiGeofencingController from '@/actions/App/Http/Controllers/PresensiGeofencingController';
 import {
@@ -82,7 +82,7 @@ const mapContainer = ref<HTMLElement | null>(null);
 let mapInstance: L.Map | null = null;
 let userMarker: L.CircleMarker | null = null;
 let geoWatchId: number | null = null;
-let qrScanner: Html5Qrcode | null = null;
+let qrScanner: import('html5-qrcode').Html5Qrcode | null = null;
 
 const form = useForm({
     token: props.tokenAwal ?? '',
@@ -223,6 +223,7 @@ function mulaiGps(): void {
 async function mulaiKamera(): Promise<void> {
     if (kameraAktif.value) return;
     try {
+        const { Html5Qrcode } = await import('html5-qrcode');
         qrScanner = new Html5Qrcode('pembaca-qr');
         kameraAktif.value = true;
         await qrScanner.start(

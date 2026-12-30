@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -41,7 +42,8 @@ class LayananImmich
         $now = now()->toIso8601String();
 
         try {
-            $response = Http::timeout(120)
+            $response = Http::connectTimeout(5)
+                ->timeout(120)
                 ->withHeaders([
                     'x-api-key' => $this->apiKey(),
                     'Accept' => 'application/json',
@@ -69,7 +71,8 @@ class LayananImmich
 
         $albumId = $this->ambilAtauBuatAlbum($namaAlbum);
         if ($albumId !== null) {
-            Http::timeout(30)
+            Http::connectTimeout(5)
+                ->timeout(30)
                 ->withHeaders([
                     'x-api-key' => $this->apiKey(),
                     'Accept' => 'application/json',
@@ -78,6 +81,8 @@ class LayananImmich
                     'assetIds' => [$assetId],
                 ]);
         }
+
+        $this->hapusCacheAlbum($namaAlbum);
 
         return [
             'id' => $assetId,
@@ -94,31 +99,34 @@ class LayananImmich
             return [];
         }
 
-        $albumId = $this->cariAlbum($namaAlbum);
-        if ($albumId === null) {
-            return [];
-        }
+        return Cache::remember($this->kunciCacheAset($namaAlbum), 60, function () use ($namaAlbum): array {
+            $albumId = $this->cariAlbum($namaAlbum);
+            if ($albumId === null) {
+                return [];
+            }
 
-        $response = Http::timeout(20)
-            ->withHeaders([
-                'x-api-key' => $this->apiKey(),
-                'Accept' => 'application/json',
-            ])
-            ->get($this->baseUrl()."/api/albums/{$albumId}");
+            $response = Http::connectTimeout(3)
+                ->timeout(15)
+                ->withHeaders([
+                    'x-api-key' => $this->apiKey(),
+                    'Accept' => 'application/json',
+                ])
+                ->get($this->baseUrl()."/api/albums/{$albumId}");
 
-        if (! $response->successful()) {
-            return [];
-        }
+            if (! $response->successful()) {
+                return [];
+            }
 
-        /** @var array<int, array<string, mixed>> $assets */
-        $assets = $response->json('assets', []);
+            /** @var array<int, array<string, mixed>> $assets */
+            $assets = $response->json('assets', []);
 
-        return array_values(array_map(static fn (array $asset): array => [
-            'id' => (string) ($asset['id'] ?? ''),
-            'originalFileName' => (string) ($asset['originalFileName'] ?? 'media'),
-            'type' => (string) ($asset['type'] ?? 'IMAGE'),
-            'fileCreatedAt' => isset($asset['fileCreatedAt']) ? (string) $asset['fileCreatedAt'] : null,
-        ], $assets));
+            return array_values(array_map(static fn (array $asset): array => [
+                'id' => (string) ($asset['id'] ?? ''),
+                'originalFileName' => (string) ($asset['originalFileName'] ?? 'media'),
+                'type' => (string) ($asset['type'] ?? 'IMAGE'),
+                'fileCreatedAt' => isset($asset['fileCreatedAt']) ? (string) $asset['fileCreatedAt'] : null,
+            ], $assets));
+        });
     }
 
     public function ambilThumbnail(string $assetId): ?Response
@@ -127,7 +135,8 @@ class LayananImmich
             return null;
         }
 
-        $response = Http::timeout(20)
+        $response = Http::connectTimeout(3)
+            ->timeout(20)
             ->withHeaders(['x-api-key' => $this->apiKey()])
             ->get($this->baseUrl()."/api/assets/{$assetId}/thumbnail", ['size' => 'preview']);
 
@@ -140,20 +149,22 @@ class LayananImmich
             return null;
         }
 
-        $response = Http::timeout(60)
+        $response = Http::connectTimeout(3)
+            ->timeout(60)
             ->withHeaders(['x-api-key' => $this->apiKey()])
             ->get($this->baseUrl()."/api/assets/{$assetId}/original");
 
         return $response->successful() ? $response : null;
     }
 
-    public function hapusAset(string $assetId): bool
+    public function hapusAset(string $assetId, ?string $namaAlbum = null): bool
     {
         if (! $this->terkonfigurasi()) {
             return false;
         }
 
-        $response = Http::timeout(20)
+        $response = Http::connectTimeout(3)
+            ->timeout(20)
             ->withHeaders([
                 'x-api-key' => $this->apiKey(),
                 'Accept' => 'application/json',
@@ -162,12 +173,28 @@ class LayananImmich
                 'ids' => [$assetId],
             ]);
 
+        if ($response->successful() && $namaAlbum !== null) {
+            $this->hapusCacheAlbum($namaAlbum);
+        }
+
         return $response->successful();
+    }
+
+    public function hapusCacheAlbum(string $namaAlbum): void
+    {
+        Cache::forget($this->kunciCacheAset($namaAlbum));
+        Cache::forget($this->kunciCacheAlbum($namaAlbum));
     }
 
     private function cariAlbum(string $namaAlbum): ?string
     {
-        $response = Http::timeout(15)
+        $cached = Cache::get($this->kunciCacheAlbum($namaAlbum));
+        if (is_string($cached) && $cached !== '') {
+            return $cached;
+        }
+
+        $response = Http::connectTimeout(3)
+            ->timeout(15)
             ->withHeaders([
                 'x-api-key' => $this->apiKey(),
                 'Accept' => 'application/json',
@@ -182,7 +209,10 @@ class LayananImmich
         $albums = $response->json();
         foreach ($albums as $album) {
             if (($album['albumName'] ?? '') === $namaAlbum) {
-                return (string) $album['id'];
+                $albumId = (string) $album['id'];
+                Cache::put($this->kunciCacheAlbum($namaAlbum), $albumId, 300);
+
+                return $albumId;
             }
         }
 
@@ -196,7 +226,8 @@ class LayananImmich
             return $existing;
         }
 
-        $response = Http::timeout(15)
+        $response = Http::connectTimeout(3)
+            ->timeout(15)
             ->withHeaders([
                 'x-api-key' => $this->apiKey(),
                 'Accept' => 'application/json',
@@ -205,6 +236,25 @@ class LayananImmich
                 'albumName' => $namaAlbum,
             ]);
 
-        return $response->successful() ? (string) $response->json('id') : null;
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $albumId = (string) $response->json('id');
+        if ($albumId !== '') {
+            Cache::put($this->kunciCacheAlbum($namaAlbum), $albumId, 300);
+        }
+
+        return $albumId !== '' ? $albumId : null;
+    }
+
+    private function kunciCacheAlbum(string $namaAlbum): string
+    {
+        return 'immich:album_id:'.md5($namaAlbum);
+    }
+
+    private function kunciCacheAset(string $namaAlbum): string
+    {
+        return 'immich:album_assets:'.md5($namaAlbum);
     }
 }

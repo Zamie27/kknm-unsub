@@ -195,7 +195,7 @@ const peran = computed(() => page.props.auth.peran);
             <v-col cols="12" md="7">
                 <v-card variant="outlined">
                     <v-card-title
-                        class="d-flex align-center justify-space-between"
+                        class="d-flex align-center justify-space-between ga-2 flex-wrap"
                     >
                         <span>Posko dalam Ruang Lingkup Anda</span>
                         <v-chip size="small" color="primary">
@@ -241,7 +241,7 @@ const peran = computed(() => page.props.auth.peran);
             <v-col cols="12" md="5">
                 <v-card variant="outlined">
                     <v-card-title
-                        class="d-flex align-center justify-space-between"
+                        class="d-flex align-center justify-space-between ga-2 flex-wrap"
                     >
                         <span>Agenda Mendatang</span>
                         <Link

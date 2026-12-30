@@ -89,6 +89,7 @@ docker exec "$APP_CONTAINER" php artisan optimize:clear
 docker exec "$APP_CONTAINER" php artisan config:cache
 docker exec "$APP_CONTAINER" php artisan route:cache
 docker exec "$APP_CONTAINER" php artisan view:cache
+docker exec "$APP_CONTAINER" php artisan event:cache
 docker exec "$APP_CONTAINER" sh -c "chown -R www-data:www-data storage bootstrap/cache && chmod -R ug+rwx storage bootstrap/cache" || log_warn "Lewati chown www-data (cek user container)."
 log_ok "Cache & permission selesai."
 

@@ -22,11 +22,8 @@ class GaleriKegiatanController extends Controller
         $user = $request->user();
         abort_if(! $user, 403);
 
-        $poskoIds = $user->daftarPoskoIdYangDiakses();
-        $daftarPosko = PoskoSetting::query()
-            ->whereIn('id', $poskoIds)
-            ->orderBy('nama_posko')
-            ->get(['id', 'nama_posko']);
+        $daftarPosko = $user->daftarPoskoYangDiakses(['id', 'nama_posko']);
+        $poskoIds = $daftarPosko->pluck('id')->all();
 
         $poskoAktifId = $request->integer('posko_id') ?: ($user->posko_id ?? $daftarPosko->first()?->id);
         if ($poskoAktifId && ! in_array($poskoAktifId, $poskoIds, true)) {
@@ -36,27 +33,28 @@ class GaleriKegiatanController extends Controller
         $poskoAktif = $daftarPosko->firstWhere('id', $poskoAktifId);
         $namaAlbum = $poskoAktif ? "KKNM - {$poskoAktif->nama_posko}" : null;
 
-        $daftarMedia = [];
-        $galatImmich = null;
-
-        if ($namaAlbum !== null) {
-            if (! $this->immich->terkonfigurasi()) {
-                $galatImmich = 'Konfigurasi server Immich belum diatur.';
-            } else {
-                try {
-                    $daftarMedia = $this->immich->daftarAsetAlbum($namaAlbum);
-                } catch (\Throwable) {
-                    $galatImmich = 'Gagal terhubung ke server galeri Immich.';
-                }
-            }
-        }
-
         return Inertia::render('galeriKegiatan/HalamanGaleri', [
             'daftarPosko' => $daftarPosko,
             'poskoAktifId' => $poskoAktifId,
             'namaAlbum' => $namaAlbum,
-            'daftarMedia' => $daftarMedia,
-            'galatImmich' => $galatImmich,
+            'galeri' => Inertia::defer(function () use ($namaAlbum): array {
+                if ($namaAlbum === null) {
+                    return ['media' => [], 'galat' => null];
+                }
+
+                if (! $this->immich->terkonfigurasi()) {
+                    return ['media' => [], 'galat' => 'Konfigurasi server Immich belum diatur.'];
+                }
+
+                try {
+                    return [
+                        'media' => $this->immich->daftarAsetAlbum($namaAlbum),
+                        'galat' => null,
+                    ];
+                } catch (\Throwable) {
+                    return ['media' => [], 'galat' => 'Gagal terhubung ke server galeri Immich.'];
+                }
+            }),
         ]);
     }
 
@@ -77,7 +75,7 @@ class GaleriKegiatanController extends Controller
         $file = $request->file('berkas');
         abort_unless($file instanceof UploadedFile, 422, 'Berkas media tidak valid.');
 
-        $posko = PoskoSetting::query()->findOrFail((int) $validated['posko_id']);
+        $posko = PoskoSetting::query()->findOrFail((int) $validated['posko_id'], ['id', 'nama_posko']);
         $namaAlbum = "KKNM - {$posko->nama_posko}";
 
         try {
@@ -93,14 +91,23 @@ class GaleriKegiatanController extends Controller
         return back()->with('sukses', 'Media dokumentasi berhasil diunggah ke galeri Immich.');
     }
 
-    public function thumbnail(string $assetId): HttpResponse
+    public function thumbnail(Request $request, string $assetId): HttpResponse
     {
+        $etag = '"immich-thumb-'.md5($assetId).'"';
+        if (in_array($etag, $request->getETags(), true)) {
+            return response('', 304, [
+                'ETag' => $etag,
+                'Cache-Control' => 'private, max-age=86400, immutable',
+            ]);
+        }
+
         $response = $this->immich->ambilThumbnail($assetId);
         abort_if($response === null, 404);
 
         return response($response->body(), 200, [
             'Content-Type' => $response->header('Content-Type') ?: 'image/jpeg',
-            'Cache-Control' => 'private, max-age=3600',
+            'ETag' => $etag,
+            'Cache-Control' => 'private, max-age=86400, immutable',
         ]);
     }
 
@@ -111,13 +118,22 @@ class GaleriKegiatanController extends Controller
 
         return response($response->body(), 200, [
             'Content-Type' => $response->header('Content-Type') ?: 'application/octet-stream',
-            'Cache-Control' => 'private, max-age=3600',
+            'Cache-Control' => 'private, max-age=86400, immutable',
         ]);
     }
 
-    public function hapus(string $assetId): RedirectResponse
+    public function hapus(Request $request, string $assetId): RedirectResponse
     {
-        $berhasil = $this->immich->hapusAset($assetId);
+        $poskoId = $request->integer('posko_id') ?: null;
+        $namaAlbum = null;
+        if ($poskoId) {
+            $posko = PoskoSetting::query()->find($poskoId, ['id', 'nama_posko']);
+            if ($posko) {
+                $namaAlbum = "KKNM - {$posko->nama_posko}";
+            }
+        }
+
+        $berhasil = $this->immich->hapusAset($assetId, $namaAlbum);
 
         if (! $berhasil) {
             return back()->with('galat', 'Gagal menghapus media dari server Immich.');

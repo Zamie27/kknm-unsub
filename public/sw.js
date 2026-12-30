@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kknm-unsub-v1';
+const CACHE_NAME = 'kknm-unsub-v2';
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
@@ -27,11 +27,16 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-    if (event.request.method !== 'GET') {
+    const { request } = event;
+    if (request.method !== 'GET' || request.headers.has('X-Inertia')) {
+        return;
+    }
+
+    if (request.mode !== 'navigate') {
         return;
     }
 
     event.respondWith(
-        fetch(event.request).catch(() => caches.match(event.request)),
+        fetch(request).catch(() => caches.match(request)),
     );
 });

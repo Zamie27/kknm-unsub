@@ -24,6 +24,7 @@ RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip \
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
+COPY docker/php/zz-fpm-pool.conf /usr/local/etc/php-fpm.d/zz-fpm-pool.conf
 COPY docker/php/entrypoint.sh /usr/local/bin/kknm-entrypoint.sh
 RUN chmod +x /usr/local/bin/kknm-entrypoint.sh
 

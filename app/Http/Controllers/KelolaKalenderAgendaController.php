@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
-use App\Models\PoskoSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,11 +15,8 @@ class KelolaKalenderAgendaController extends Controller
         $user = $request->user();
         abort_if(! $user, 403);
 
-        $poskoIds = $user->daftarPoskoIdYangDiakses();
-        $daftarPosko = PoskoSetting::query()
-            ->whereIn('id', $poskoIds)
-            ->orderBy('nama_posko')
-            ->get(['id', 'nama_posko']);
+        $daftarPosko = $user->daftarPoskoYangDiakses(['id', 'nama_posko']);
+        $poskoIds = $daftarPosko->pluck('id')->all();
 
         $poskoAktifId = $request->integer('posko_id') ?: ($user->posko_id ?? $daftarPosko->first()?->id);
         if ($poskoAktifId && ! in_array($poskoAktifId, $poskoIds, true)) {
