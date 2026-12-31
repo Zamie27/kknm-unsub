@@ -108,7 +108,7 @@ class DatabaseSeeder extends Seeder
 
         // Satu QR statis per posko untuk dicetak & ditempel di posko (PB-3)
         foreach ([$posko1, $posko2] as $posko) {
-            if ($posko->qrTokens()->doesntExist()) {
+            if ($posko->qrTokens()->where('type', 'statis')->doesntExist()) {
                 QrToken::query()->create([
                     'posko_id' => $posko->id,
                     'token' => (string) Str::uuid(),

@@ -23,8 +23,10 @@ class LayananPresensi
 
     public function qrAktif(PoskoSetting $posko): ?QrToken
     {
+        // Hanya QR statis; sisa token QR dinamis lama (type masuk/pulang) tidak pernah berlaku lagi.
         return QrToken::query()
             ->where('posko_id', $posko->id)
+            ->where('type', 'statis')
             ->orderByDesc('id')
             ->first();
     }

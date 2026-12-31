@@ -90,7 +90,11 @@ function terbitkan(): void {
     });
 }
 
-watch(() => props.qrAktif, () => void gambarQr(), { deep: true });
+watch(
+    () => props.qrAktif,
+    () => void gambarQr(),
+    { deep: true },
+);
 onMounted(() => void gambarQr());
 </script>
 <template>

@@ -10,6 +10,7 @@ use Database\Seeders\CustomRoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PresensiGeofencingTest extends TestCase
@@ -196,6 +197,31 @@ class PresensiGeofencingTest extends TestCase
             'token' => $qrBaru->token,
             'tipe' => 'pulang',
         ]);
+    }
+
+    public function test_token_qr_dinamis_lama_tidak_dianggap_qr_aktif(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-16 08:00:00'));
+
+        $qrLama = QrToken::query()->create([
+            'posko_id' => $this->posko->id,
+            'token' => Str::uuid()->toString(),
+            'type' => 'masuk',
+            'expires_at' => now()->addSeconds(30),
+            'created_by' => $this->admin->id,
+        ]);
+
+        // Token dinamis lama tidak boleh dipakai presensi
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qrLama->token], 'token');
+
+        // Halaman QR posko menganggap posko belum punya QR statis
+        $this->actingAs($this->admin)
+            ->get(route('presensiGeofencing.tampilkanQr'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('presensiGeofencing/HalamanTampilQr')
+                ->where('qrAktif', null),
+            );
     }
 
     public function test_kewajiban_passkey_ekspor_pdf_dan_penerbitan_qr_oleh_dpl(): void

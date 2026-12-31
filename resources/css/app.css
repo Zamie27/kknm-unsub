@@ -185,7 +185,7 @@
     background: transparent !important;
 }
 
-.v-table>.v-table__wrapper>table>thead>tr>th {
+.v-table > .v-table__wrapper > table > thead > tr > th {
     font-weight: 600 !important;
     color: var(--muted-foreground) !important;
     white-space: nowrap;
