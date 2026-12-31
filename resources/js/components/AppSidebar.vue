@@ -74,12 +74,15 @@ const mainNavItems = computed<NavItem[]>(() => {
                 href: KelolaDataAnggotaController.tampilkan(),
                 icon: Users,
             },
-            {
-                title: 'Kiosk QR Posko',
-                href: PresensiGeofencingController.tampilkanQr(),
-                icon: QrCode,
-            },
         );
+    }
+
+    if (peran.value === 'admin' || peran.value === 'dpl') {
+        items.push({
+            title: 'QR Presensi Posko',
+            href: PresensiGeofencingController.tampilkanQr(),
+            icon: QrCode,
+        });
     }
 
     if (peran.value === 'mahasiswa' || peran.value === 'admin') {

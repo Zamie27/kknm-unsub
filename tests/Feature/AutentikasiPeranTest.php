@@ -74,5 +74,6 @@ class AutentikasiPeranTest extends TestCase
         $this->actingAs($dpl)->get(route('monitoringDpl.tampilkan'))->assertOk();
         $this->actingAs($dpl)->get(route('kelolaAnggota.tampilkan'))->assertForbidden();
         $this->actingAs($dpl)->get(route('kelolaLogbook.tampilkan'))->assertForbidden();
+        $this->actingAs($dpl)->get(route('presensiGeofencing.tampilkanQr'))->assertOk();
     }
 }

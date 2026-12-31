@@ -57,6 +57,7 @@ const props = defineProps<{
     perangkatTerdaftar: string | null;
     punyaPasskey: boolean;
     passkeyTerkonfirmasi: boolean;
+    jadwalPresensi: { masuk: string; pulang: string } | null;
 }>();
 
 const DEVICE_STORAGE_KEY = 'kknm_unsub_device_id';
@@ -293,16 +294,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Head title="Presensi Geofencing & QR Dinamis" />
+    <Head title="Presensi Geofencing & QR Posko" />
 
     <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-bold">
-                    Presensi Geofencing &amp; QR Dinamis
+                    Presensi Geofencing &amp; QR Posko
                 </h1>
                 <p class="text-sm text-muted-foreground">
-                    Validasi lokasi Haversine, token QR 30 detik, ikatan
+                    Validasi lokasi Haversine, QR statis posko, ikatan
                     perangkat, dan verifikasi Passkey.
                 </p>
             </div>
@@ -334,10 +335,18 @@ onBeforeUnmount(() => {
                             </div>
                             <div class="text-caption text-medium-emphasis">
                                 Radius sah &le;
-                                {{ pengaturanPosko.radius_meter }}m • Jam Masuk
-                                {{ pengaturanPosko.jam_masuk.slice(0, 5) }} •
-                                Pulang
-                                {{ pengaturanPosko.jam_pulang.slice(0, 5) }}
+                                {{ pengaturanPosko.radius_meter }}m
+                                <template v-if="jadwalPresensi">
+                                    • Absen masuk
+                                    {{ jadwalPresensi.masuk }} • Absen pulang
+                                    {{ jadwalPresensi.pulang }}
+                                </template>
+                                <template v-else>
+                                    • Jam Masuk
+                                    {{ pengaturanPosko.jam_masuk.slice(0, 5) }}
+                                    • Pulang
+                                    {{ pengaturanPosko.jam_pulang.slice(0, 5) }}
+                                </template>
                             </div>
                         </div>
                         <v-chip
@@ -401,6 +410,25 @@ onBeforeUnmount(() => {
                     <div class="text-subtitle-1 font-weight-bold">
                         Formulir Presensi
                     </div>
+
+                    <v-alert
+                        type="info"
+                        variant="tonal"
+                        density="compact"
+                        class="mt-3"
+                    >
+                        <template v-if="perangkatTerdaftar">
+                            Presensi hanya dapat dikirim dari HP yang terdaftar
+                            sebagai perangkat presensi akun Anda. Login dari
+                            laptop/perangkat lain tetap bebas; minta admin reset
+                            perangkat bila Anda ganti HP.
+                        </template>
+                        <template v-else>
+                            Perangkat presensi Anda belum terdaftar. Presensi
+                            pertama akan mengikat HP yang dipakai saat itu
+                            sebagai perangkat presensi.
+                        </template>
+                    </v-alert>
 
                     <v-alert
                         v-if="pengaturanPosko.wajib_passkey && !punyaPasskey"
@@ -490,8 +518,8 @@ onBeforeUnmount(() => {
 
                         <v-text-field
                             v-model="form.token"
-                            label="Token QR Dinamis Posko"
-                            placeholder="Hasil pindai QR atau tempel token UUID"
+                            label="Token QR Posko"
+                            placeholder="Hasil pindai QR yang tertempel di posko atau tempel URL/token"
                             :error-messages="form.errors.token"
                         />
 

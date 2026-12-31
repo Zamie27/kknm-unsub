@@ -54,7 +54,8 @@ import { dashboard, login } from '@/routes';
                         Presensi Anti-Titip Absen
                     </h2>
                     <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        Validasi Haversine GPS, QR dinamis 30 detik, ikatan
+                        Validasi Haversine GPS, QR statis posko + berita acara,
+                        jendela absen 06:00-09:00 &amp; 19:00-22:00, ikatan
                         perangkat, dan verifikasi Passkey.
                     </p>
                 </div>

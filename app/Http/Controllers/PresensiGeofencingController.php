@@ -7,7 +7,6 @@ use App\Models\Attendance;
 use App\Models\PoskoSetting;
 use App\Services\LayananPresensi;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -50,6 +49,7 @@ class PresensiGeofencingController extends Controller
             'perangkatTerdaftar' => $user->device_id,
             'punyaPasskey' => $user->passkeys()->exists(),
             'passkeyTerkonfirmasi' => $passkeyTerkonfirmasi,
+            'jadwalPresensi' => $pengaturanPosko ? $this->jadwalPresensi($pengaturanPosko) : null,
         ]);
     }
 
@@ -58,43 +58,51 @@ class PresensiGeofencingController extends Controller
         $user = $request->user();
         abort_if(! $user, 403);
 
-        $daftarPosko = PoskoSetting::query()
-            ->orderBy('nama_posko')
-            ->get(['id', 'nama_posko', 'desa', 'radius_meter', 'jam_masuk', 'jam_pulang']);
+        $daftarPosko = $user->daftarPoskoYangDiakses(['id', 'nama_posko', 'desa', 'radius_meter', 'jam_masuk', 'jam_pulang']);
+        $poskoIds = $daftarPosko->pluck('id')->all();
 
-        $poskoId = $request->integer('posko_id') ?: ($user->posko_id ?? $daftarPosko->first()?->id);
-        $poskoAktif = $poskoId ? $daftarPosko->firstWhere('id', $poskoId) : null;
+        $poskoAktifId = $request->integer('posko_id') ?: ($user->posko_id ?? $daftarPosko->first()?->id);
+        if ($poskoAktifId && ! in_array($poskoAktifId, $poskoIds, true)) {
+            abort(403, 'Anda tidak berhak mengelola QR posko ini.');
+        }
+
+        $poskoAktif = $poskoAktifId ? PoskoSetting::query()->find($poskoAktifId) : null;
+        $qrAktif = $poskoAktif ? $this->layananPresensi->qrAktif($poskoAktif)?->load('pembuat:id,name') : null;
 
         return Inertia::render('presensiGeofencing/HalamanTampilQr', [
             'daftarPosko' => $daftarPosko,
-            'poskoAktif' => $poskoAktif,
-            'masaBerlakuDetik' => LayananPresensi::MASA_BERLAKU_QR_DETIK,
+            'poskoAktifId' => $poskoAktifId,
+            'qrAktif' => $qrAktif ? [
+                'token' => $qrAktif->token,
+                'url' => route('presensiGeofencing.tampilkan', ['token' => $qrAktif->token]),
+                'diterbitkan_at' => $qrAktif->created_at?->toIso8601String(),
+                'penerbit' => $qrAktif->pembuat?->name,
+                'berita_acara' => $qrAktif->berita_acara,
+            ] : null,
+            'jadwalPresensi' => $poskoAktif ? $this->jadwalPresensi($poskoAktif) : null,
         ]);
     }
 
-    public function buatTokenQr(Request $request): JsonResponse
+    public function terbitkanQr(Request $request): RedirectResponse
     {
         $user = $request->user();
         abort_if(! $user, 403);
 
         $validated = $request->validate([
             'posko_id' => ['required', 'integer', 'exists:posko_settings,id'],
-            'tipe' => ['required', 'string', 'in:masuk,pulang'],
+            'berita_acara' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
+
+        if (! in_array((int) $validated['posko_id'], $user->daftarPoskoIdYangDiakses(), true)) {
+            abort(403, 'Anda tidak berhak menerbitkan QR posko ini.');
+        }
 
         $posko = PoskoSetting::query()->findOrFail((int) $validated['posko_id']);
-        $qrToken = $this->layananPresensi->buatTokenQr($posko, $user, $validated['tipe']);
+        $this->layananPresensi->terbitkanQr($posko, $user, $validated['berita_acara']);
 
-        return response()->json([
-            'token' => $qrToken->token,
-            'tipe' => $qrToken->type,
-            'expires_at' => $qrToken->expires_at->toIso8601String(),
-            'sisa_detik' => LayananPresensi::MASA_BERLAKU_QR_DETIK,
-            'url_fallback' => route('presensiGeofencing.tampilkan', [
-                'token' => $qrToken->token,
-                'tipe' => $qrToken->type,
-            ]),
-        ]);
+        return redirect()
+            ->route('presensiGeofencing.tampilkanQr', ['posko_id' => $posko->id])
+            ->with('sukses', "QR presensi baru untuk {$posko->nama_posko} berhasil diterbitkan. QR lama tidak berlaku lagi.");
     }
 
     public function simpan(SimpanPresensiRequest $request): RedirectResponse
@@ -149,5 +157,18 @@ class PresensiGeofencingController extends Controller
         ]);
 
         return $pdf->download('rekap-presensi-kknm.pdf');
+    }
+
+    /**
+     * @return array{masuk: string, pulang: string}
+     */
+    private function jadwalPresensi(PoskoSetting $posko): array
+    {
+        $rentang = $this->layananPresensi->rentangWaktu($posko, now());
+
+        return [
+            'masuk' => $rentang['masuk'][0]->format('H:i').'–'.$rentang['masuk'][1]->format('H:i'),
+            'pulang' => $rentang['pulang'][0]->format('H:i').'–'.$rentang['pulang'][1]->format('H:i'),
+        ];
     }
 }

@@ -18,6 +18,8 @@ class PresensiGeofencingTest extends TestCase
 
     private User $admin;
 
+    private User $dpl;
+
     private User $mahasiswa;
 
     private User $mahasiswa2;
@@ -33,9 +35,17 @@ class PresensiGeofencingTest extends TestCase
         $this->meterPerDerajat = (M_PI / 180) * 6371000;
 
         $roleAdmin = CustomRole::query()->where('name', CustomRole::ADMIN)->firstOrFail();
+        $roleDpl = CustomRole::query()->where('name', CustomRole::DPL)->firstOrFail();
         $roleMhs = CustomRole::query()->where('name', CustomRole::MAHASISWA)->firstOrFail();
 
+        $this->dpl = User::factory()->create([
+            'custom_role_id' => $roleDpl->id,
+            'is_verified' => true,
+        ]);
+
+        // Jendela absen: masuk 06:00-09:00, pulang 19:00-22:00
         $this->posko = PoskoSetting::query()->create([
+            'dpl_id' => $this->dpl->id,
             'nama_posko' => 'Posko Uji Geofencing',
             'desa' => 'Cibogo',
             'kecamatan' => 'Cibogo',
@@ -43,10 +53,10 @@ class PresensiGeofencingTest extends TestCase
             'longitude' => 107.7587,
             'radius_meter' => 50,
             'jam_masuk' => '08:00:00',
-            'jam_pulang' => '16:00:00',
-            'toleransi_masuk_sebelum_menit' => 15,
-            'toleransi_masuk_sesudah_menit' => 30,
-            'toleransi_pulang_sesudah_menit' => 30,
+            'jam_pulang' => '19:00:00',
+            'toleransi_masuk_sebelum_menit' => 120,
+            'toleransi_masuk_sesudah_menit' => 60,
+            'toleransi_pulang_sesudah_menit' => 180,
             'batas_akurasi_gps_meter' => 100,
             'wajib_passkey' => false,
         ]);
@@ -54,199 +64,168 @@ class PresensiGeofencingTest extends TestCase
         $this->admin = User::factory()->create([
             'custom_role_id' => $roleAdmin->id,
             'posko_id' => $this->posko->id,
+            'is_verified' => true,
         ]);
 
         $this->mahasiswa = User::factory()->create([
             'custom_role_id' => $roleMhs->id,
             'posko_id' => $this->posko->id,
+            'is_verified' => true,
         ]);
 
         $this->mahasiswa2 = User::factory()->create([
             'custom_role_id' => $roleMhs->id,
             'posko_id' => $this->posko->id,
+            'is_verified' => true,
         ]);
     }
 
-    private function buatTokenAktif(string $tipe = 'masuk'): QrToken
+    private function buatQr(User $penerbit, string $beritaAcara = 'Penerbitan awal QR presensi posko.'): QrToken
     {
         return QrToken::query()->create([
             'posko_id' => $this->posko->id,
             'token' => Str::uuid()->toString(),
-            'type' => $tipe,
-            'expires_at' => now()->addSeconds(30),
-            'created_by' => $this->admin->id,
+            'type' => 'statis',
+            'berita_acara' => $beritaAcara,
+            'created_by' => $penerbit->id,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $override
+     */
+    private function kirimPresensi(User $user, array $override = [], ?string $kunciError = null): void
+    {
+        $response = $this->actingAs($user)->post(route('presensiGeofencing.simpan'), array_merge([
+            'token' => '',
+            'tipe' => 'masuk',
+            'latitude' => $this->posko->latitude,
+            'longitude' => $this->posko->longitude,
+            'akurasi_meter' => 10,
+            'device_id' => 'device-'.$user->id,
+        ], $override));
+
+        if ($kunciError === null) {
+            $response->assertSessionHasNoErrors();
+            $response->assertRedirect(route('presensiGeofencing.tampilkan'));
+
+            return;
+        }
+
+        $response->assertSessionHasErrors($kunciError);
     }
 
     public function test_bva_presensi_jarak_49m_dan_50m_berhasil_sedangkan_51m_ditolak(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-16 08:00:00'));
+        $qr = $this->buatQr($this->admin);
 
         // BVA 51m -> Ditolak
-        $token51 = $this->buatTokenAktif('masuk');
-        $this->actingAs($this->mahasiswa)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $token51->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude + (51 / $this->meterPerDerajat),
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 15,
-                'device_id' => 'device-mhs-1-uuid',
-            ])
-            ->assertSessionHasErrors('latitude');
+        $this->kirimPresensi($this->mahasiswa, [
+            'token' => $qr->token,
+            'latitude' => $this->posko->latitude + (51 / $this->meterPerDerajat),
+        ], 'latitude');
 
         // BVA 49m -> Diterima
-        $token49 = $this->buatTokenAktif('masuk');
-        $this->actingAs($this->mahasiswa)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $token49->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude + (49 / $this->meterPerDerajat),
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 12,
-                'device_id' => 'device-mhs-1-uuid',
-            ])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('presensiGeofencing.tampilkan'));
+        $this->kirimPresensi($this->mahasiswa, [
+            'token' => $qr->token,
+            'latitude' => $this->posko->latitude + (49 / $this->meterPerDerajat),
+        ]);
 
         // BVA tepat 50m -> Diterima untuk mahasiswa kedua
-        $token50 = $this->buatTokenAktif('masuk');
-        $this->actingAs($this->mahasiswa2)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $token50->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude + (49.95 / $this->meterPerDerajat),
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 10,
-                'device_id' => 'device-mhs-2-uuid',
-            ])
-            ->assertSessionHasNoErrors();
+        $this->kirimPresensi($this->mahasiswa2, [
+            'token' => $qr->token,
+            'latitude' => $this->posko->latitude + (49.95 / $this->meterPerDerajat),
+        ]);
 
         $this->assertDatabaseCount('attendances', 2);
     }
 
-    public function test_anti_fraud_qr_kedaluwarsa_akurasi_gps_jendela_waktu_dan_titip_perangkat(): void
+    public function test_jendela_waktu_qr_statis_dan_titip_perangkat(): void
     {
-        // 1. Di luar jendela waktu (06:00, sebelum 07:45) -> Ditolak
-        Carbon::setTestNow(Carbon::parse('2026-12-16 06:00:00'));
-        $tokenPagi = $this->buatTokenAktif('masuk');
-        $this->actingAs($this->mahasiswa)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $tokenPagi->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude,
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 10,
-                'device_id' => 'device-mhs-1-uuid',
-            ])
-            ->assertSessionHasErrors('tipe');
+        $qr = $this->buatQr($this->admin);
 
-        // 2. Dalam jendela waktu, tetapi QR kedaluwarsa -> Ditolak
-        Carbon::setTestNow(Carbon::parse('2026-12-16 08:05:00'));
-        $tokenExpired = QrToken::query()->create([
-            'posko_id' => $this->posko->id,
-            'token' => Str::uuid()->toString(),
-            'type' => 'masuk',
-            'expires_at' => now()->subSeconds(5),
-            'created_by' => $this->admin->id,
+        // 1. Jendela masuk 06:00-09:00
+        Carbon::setTestNow(Carbon::parse('2026-12-16 05:59:00'));
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qr->token], 'tipe');
+
+        Carbon::setTestNow(Carbon::parse('2026-12-16 09:01:00'));
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qr->token], 'tipe');
+
+        // 2. Jendela pulang 19:00-22:00
+        Carbon::setTestNow(Carbon::parse('2026-12-16 18:59:00'));
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qr->token, 'tipe' => 'pulang'], 'tipe');
+
+        Carbon::setTestNow(Carbon::parse('2026-12-16 22:01:00'));
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qr->token, 'tipe' => 'pulang'], 'tipe');
+
+        // 3. Token QR palsu -> Ditolak
+        Carbon::setTestNow(Carbon::parse('2026-12-16 06:30:00'));
+        $this->kirimPresensi($this->mahasiswa, ['token' => (string) Str::uuid()], 'token');
+
+        // 4. QR diperbarui lewat berita acara -> QR lama langsung tidak berlaku
+        $qrBaru = $this->buatQr($this->admin, 'QR lama rusak terkena air, diterbitkan QR pengganti.');
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qr->token], 'token');
+
+        // 5. Akurasi GPS terlalu buruk (>100m) -> Ditolak
+        $this->kirimPresensi($this->mahasiswa, [
+            'token' => $qrBaru->token,
+            'akurasi_meter' => 250,
+        ], 'akurasi_meter');
+
+        // 6. Presensi masuk sah -> HP yang dipakai terikat sebagai perangkat presensi
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qrBaru->token]);
+        $this->assertSame('device-'.$this->mahasiswa->id, $this->mahasiswa->refresh()->device_id);
+
+        // 7. Akun lain memakai perangkat yang sama di hari yang sama -> Ditolak
+        $this->kirimPresensi($this->mahasiswa2, [
+            'token' => $qrBaru->token,
+            'device_id' => 'device-'.$this->mahasiswa->id,
+        ], 'device_id');
+
+        // 8. Presensi dari perangkat lain (mis. laptop) -> Ditolak
+        Carbon::setTestNow(Carbon::parse('2026-12-16 19:30:00'));
+        $this->kirimPresensi($this->mahasiswa, [
+            'token' => $qrBaru->token,
+            'tipe' => 'pulang',
+            'device_id' => 'laptop-mhs-1',
+        ], 'device_id');
+
+        // HP terdaftar -> presensi pulang sah
+        $this->kirimPresensi($this->mahasiswa, [
+            'token' => $qrBaru->token,
+            'tipe' => 'pulang',
         ]);
-
-        $this->actingAs($this->mahasiswa)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $tokenExpired->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude,
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 10,
-                'device_id' => 'device-mhs-1-uuid',
-            ])
-            ->assertSessionHasErrors('token');
-
-        // 3. Akurasi GPS terlalu buruk (>100m) -> Ditolak
-        $tokenValid = $this->buatTokenAktif('masuk');
-        $this->actingAs($this->mahasiswa)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $tokenValid->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude,
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 250,
-                'device_id' => 'device-mhs-1-uuid',
-            ])
-            ->assertSessionHasErrors('akurasi_meter');
-
-        // 4. Mahasiswa 1 presensi sah dengan device-shared-001
-        $this->actingAs($this->mahasiswa)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $tokenValid->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude,
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 10,
-                'device_id' => 'device-shared-001',
-            ])
-            ->assertSessionHasNoErrors();
-
-        // 5. Mahasiswa 2 mencoba numpang perangkat yang sama di hari yang sama -> Ditolak!
-        $this->actingAs($this->mahasiswa2)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $tokenValid->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude,
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 10,
-                'device_id' => 'device-shared-001',
-            ])
-            ->assertSessionHasErrors('device_id');
     }
 
-    public function test_kewajiban_passkey_saat_diaktifkan_dan_ekspor_pdf(): void
+    public function test_kewajiban_passkey_ekspor_pdf_dan_penerbitan_qr_oleh_dpl(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-16 08:00:00'));
         $this->posko->update(['wajib_passkey' => true]);
-        $token = $this->buatTokenAktif('masuk');
+        $qr = $this->buatQr($this->admin);
 
-        // 1. Belum punya passkey -> Ditolak dengan error passkey
-        $this->actingAs($this->mahasiswa)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $token->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude,
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 10,
-                'device_id' => 'device-passkey-001',
-            ])
-            ->assertSessionHasErrors('passkey');
+        // 1. Posko mewajibkan passkey tetapi akun belum punya passkey -> Ditolak
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qr->token], 'passkey');
 
-        // Daftarkan passkey untuk mahasiswa
         $this->mahasiswa->passkeys()->create([
             'name' => 'HP Mahasiswa',
             'credential_id' => 'cred-uji-123456',
             'credential' => ['publicKey' => 'dummy'],
         ]);
 
-        // 2. Sudah punya passkey, tetapi belum konfirmasi baru -> Ditolak
-        $this->actingAs($this->mahasiswa)
-            ->post(route('presensiGeofencing.simpan'), [
-                'token' => $token->token,
-                'tipe' => 'masuk',
-                'latitude' => $this->posko->latitude,
-                'longitude' => $this->posko->longitude,
-                'akurasi_meter' => 10,
-                'device_id' => 'device-passkey-001',
-            ])
-            ->assertSessionHasErrors('passkey');
+        // 2. Sudah punya passkey tetapi belum konfirmasi baru -> Ditolak
+        $this->kirimPresensi($this->mahasiswa, ['token' => $qr->token], 'passkey');
 
-        // 3. Dengan sesi passkey terkonfirmasi (< 120 detik) -> Diterima
+        // 3. Sesi passkey terkonfirmasi (< 120 detik) -> Diterima
         $this->actingAs($this->mahasiswa)
             ->withSession(['auth.password_confirmed_at' => time()])
             ->post(route('presensiGeofencing.simpan'), [
-                'token' => $token->token,
+                'token' => $qr->token,
                 'tipe' => 'masuk',
                 'latitude' => $this->posko->latitude,
                 'longitude' => $this->posko->longitude,
                 'akurasi_meter' => 10,
-                'device_id' => 'device-passkey-001',
+                'device_id' => 'device-'.$this->mahasiswa->id,
             ])
             ->assertSessionHasNoErrors();
 
@@ -255,16 +234,49 @@ class PresensiGeofencingTest extends TestCase
             'passkey_verified' => true,
         ]);
 
-        // Admin membuat token QR via JSON API
-        $this->actingAs($this->admin)
-            ->postJson(route('presensiGeofencing.buatTokenQr'), [
+        // 4. DPL menerbitkan QR baru untuk posko binaannya (wajib berita acara)
+        $this->actingAs($this->dpl)
+            ->post(route('presensiGeofencing.terbitkanQr'), [
                 'posko_id' => $this->posko->id,
-                'tipe' => 'pulang',
+                'berita_acara' => 'QR lama rusak karena terkena air hujan.',
             ])
-            ->assertOk()
-            ->assertJsonStructure(['token', 'tipe', 'expires_at', 'sisa_detik', 'url_fallback']);
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
 
-        // Ekspor PDF rekap presensi
+        $qrBaru = QrToken::query()->where('posko_id', $this->posko->id)->orderByDesc('id')->firstOrFail();
+        $this->assertNotSame($qr->token, $qrBaru->token);
+        $this->assertSame('QR lama rusak karena terkena air hujan.', $qrBaru->berita_acara);
+
+        // 5. Berita acara wajib diisi (minimal 10 karakter)
+        $this->actingAs($this->dpl)
+            ->post(route('presensiGeofencing.terbitkanQr'), [
+                'posko_id' => $this->posko->id,
+                'berita_acara' => 'pendek',
+            ])
+            ->assertSessionHasErrors('berita_acara');
+
+        // 6. DPL tidak boleh menerbitkan QR posko yang bukan binaannya
+        $poskoLain = PoskoSetting::query()->create([
+            'nama_posko' => 'Posko Bukan Binaan',
+            'desa' => 'Cijambe',
+            'kecamatan' => 'Cijambe',
+            'latitude' => -6.6121,
+            'longitude' => 107.7654,
+        ]);
+
+        $this->actingAs($this->dpl)
+            ->post(route('presensiGeofencing.terbitkanQr'), [
+                'posko_id' => $poskoLain->id,
+                'berita_acara' => 'Coba terbitkan QR untuk posko bukan binaan.',
+            ])
+            ->assertForbidden();
+
+        // 7. Mahasiswa tidak boleh membuka halaman QR posko
+        $this->actingAs($this->mahasiswa)
+            ->get(route('presensiGeofencing.tampilkanQr'))
+            ->assertForbidden();
+
+        // 8. Ekspor PDF rekap presensi
         $this->actingAs($this->mahasiswa)
             ->get(route('presensiGeofencing.eksporPdf'))
             ->assertOk()

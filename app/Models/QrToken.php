@@ -11,7 +11,8 @@ use Illuminate\Support\Carbon;
  * @property int $posko_id
  * @property string $token
  * @property string $type
- * @property Carbon $expires_at
+ * @property string|null $berita_acara
+ * @property Carbon|null $expires_at
  * @property int $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -23,6 +24,7 @@ class QrToken extends Model
         'posko_id',
         'token',
         'type',
+        'berita_acara',
         'expires_at',
         'created_by',
     ];

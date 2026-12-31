@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import axios from 'axios';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import QRCode from 'qrcode';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import PresensiGeofencingController from '@/actions/App/Http/Controllers/PresensiGeofencingController';
+import { formatTanggalJam } from '@/lib/format';
 
 defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Kiosk QR Posko',
+                title: 'QR Presensi Posko',
                 href: PresensiGeofencingController.tampilkanQr(),
             },
         ],
@@ -21,59 +21,45 @@ type PoskoOpsi = {
     nama_posko: string;
     desa: string;
     radius_meter: number;
-    jam_masuk: string;
-    jam_pulang: string;
 };
+
+type QrAktif = {
+    token: string;
+    url: string;
+    diterbitkan_at: string | null;
+    penerbit: string | null;
+    berita_acara: string | null;
+} | null;
 
 const props = defineProps<{
     daftarPosko: PoskoOpsi[];
-    poskoAktif: PoskoOpsi | null;
-    masaBerlakuDetik: number;
+    poskoAktifId: number | null;
+    qrAktif: QrAktif;
+    jadwalPresensi: { masuk: string; pulang: string } | null;
 }>();
 
-const poskoTerpilihId = ref<number | null>(props.poskoAktif?.id ?? null);
-const tipeAktif = ref<'masuk' | 'pulang'>('masuk');
-const tokenSaatIni = ref<string>('');
-const urlFallback = ref<string>('');
-const sisaDetik = ref<number>(0);
-const memuat = ref(false);
-const galat = ref<string | null>(null);
 const canvasQr = ref<HTMLCanvasElement | null>(null);
+const dialogTerbuka = ref(false);
 
-let intervalHitungMundur: ReturnType<typeof setInterval> | null = null;
-let intervalSegarkan: ReturnType<typeof setInterval> | null = null;
+const poskoAktif = computed(
+    () => props.daftarPosko.find((p) => p.id === props.poskoAktifId) ?? null,
+);
 
-async function buatQrBaru(): Promise<void> {
-    if (!poskoTerpilihId.value) return;
-    memuat.value = true;
-    galat.value = null;
-    try {
-        const res = await axios.post<{
-            token: string;
-            sisa_detik: number;
-            url_fallback: string;
-        }>(PresensiGeofencingController.buatTokenQr.url(), {
-            posko_id: poskoTerpilihId.value,
-            tipe: tipeAktif.value,
-        });
-        tokenSaatIni.value = res.data.token;
-        urlFallback.value = res.data.url_fallback;
-        sisaDetik.value = res.data.sisa_detik;
-        if (canvasQr.value) {
-            await QRCode.toCanvas(canvasQr.value, res.data.url_fallback, {
-                width: 280,
-                margin: 2,
-            });
-        }
-    } catch {
-        galat.value = 'Gagal membuat token QR baru.';
-    } finally {
-        memuat.value = false;
-    }
+const form = useForm({
+    posko_id: props.poskoAktifId ?? 0,
+    berita_acara: '',
+});
+
+async function gambarQr(): Promise<void> {
+    await nextTick();
+    if (!canvasQr.value || !props.qrAktif) return;
+    await QRCode.toCanvas(canvasQr.value, props.qrAktif.url, {
+        width: 320,
+        margin: 2,
+    });
 }
 
 function gantiPosko(poskoId: number): void {
-    poskoTerpilihId.value = poskoId;
     router.get(
         PresensiGeofencingController.tampilkanQr.url({
             query: { posko_id: poskoId },
@@ -81,108 +67,194 @@ function gantiPosko(poskoId: number): void {
         {},
         { preserveState: true },
     );
-    void buatQrBaru();
 }
 
-watch(tipeAktif, () => {
-    void buatQrBaru();
-});
+function cetakQr(): void {
+    window.print();
+}
 
-onMounted(() => {
-    void buatQrBaru();
-    intervalHitungMundur = setInterval(() => {
-        if (sisaDetik.value > 0) {
-            sisaDetik.value -= 1;
-        }
-    }, 1000);
-    intervalSegarkan = setInterval(() => {
-        void buatQrBaru();
-    }, 25000);
-});
+function bukaDialog(): void {
+    form.posko_id = props.poskoAktifId ?? 0;
+    form.berita_acara = '';
+    form.clearErrors();
+    dialogTerbuka.value = true;
+}
 
-onBeforeUnmount(() => {
-    if (intervalHitungMundur) clearInterval(intervalHitungMundur);
-    if (intervalSegarkan) clearInterval(intervalSegarkan);
-});
+function terbitkan(): void {
+    form.post(PresensiGeofencingController.terbitkanQr.url(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            dialogTerbuka.value = false;
+            form.reset('berita_acara');
+        },
+    });
+}
+
+watch(() => props.qrAktif, () => void gambarQr(), { deep: true });
+onMounted(() => void gambarQr());
 </script>
-
 <template>
-    <Head title="Kiosk QR Dinamis Posko" />
+    <Head title="QR Presensi Posko" />
 
-    <div class="mx-auto max-w-2xl space-y-4">
-        <div class="text-center">
-            <h1 class="text-2xl font-bold">Kiosk QR Presensi Dinamis</h1>
-            <p class="text-sm text-muted-foreground">
-                QR berganti otomatis setiap 25 detik (masa berlaku token
-                {{ masaBerlakuDetik }} detik) untuk mencegah titip absen.
-            </p>
+    <div class="space-y-4">
+        <div
+            class="flex flex-wrap items-center justify-between gap-3 print:hidden"
+        >
+            <div>
+                <h1 class="text-2xl font-bold">QR Presensi Posko</h1>
+                <p class="text-sm text-muted-foreground">
+                    Satu QR per posko — cetak dan tempel di posko. QR berlaku
+                    sampai diterbitkan QR baru beserta berita acara.
+                </p>
+            </div>
+            <v-select
+                v-if="daftarPosko.length > 1"
+                :model-value="poskoAktifId"
+                :items="daftarPosko"
+                item-title="nama_posko"
+                item-value="id"
+                label="Pilih Posko"
+                hide-details
+                style="max-width: 280px"
+                @update:model-value="gantiPosko"
+            />
         </div>
 
-        <v-card variant="outlined" class="pa-6 text-center">
-            <div class="mb-4 flex flex-wrap justify-center gap-3">
-                <v-select
-                    :model-value="poskoTerpilihId"
-                    :items="daftarPosko"
-                    item-title="nama_posko"
-                    item-value="id"
-                    label="Pilih Posko"
-                    hide-details
-                    style="max-width: 260px"
-                    @update:model-value="gantiPosko"
-                />
-                <v-btn-toggle
-                    v-model="tipeAktif"
-                    mandatory
-                    color="primary"
-                    divided
-                >
-                    <v-btn value="masuk">QR Masuk</v-btn>
-                    <v-btn value="pulang">QR Pulang</v-btn>
-                </v-btn-toggle>
-            </div>
+        <v-alert
+            v-if="!poskoAktif"
+            type="warning"
+            variant="tonal"
+            class="print:hidden"
+        >
+            Anda belum terhubung ke posko mana pun. Hubungi Administrator
+            Sistem.
+        </v-alert>
 
-            <v-alert v-if="galat" type="error" variant="tonal" class="mb-4">
-                {{ galat }}
+        <template v-else>
+            <v-alert
+                v-if="!qrAktif"
+                type="warning"
+                variant="tonal"
+                class="print:hidden"
+            >
+                Posko ini belum memiliki QR presensi. Terbitkan QR pertama
+                beserta berita acara.
             </v-alert>
 
-            <div class="my-4 flex justify-center">
-                <div class="rounded-xl border bg-white p-4 shadow-sm">
-                    <canvas ref="canvasQr" />
+            <v-card variant="outlined" class="pa-6 text-center">
+                <div class="text-subtitle-1 font-weight-bold">
+                    {{ poskoAktif.nama_posko }}
                 </div>
-            </div>
+                <div class="text-caption text-medium-emphasis">
+                    Desa {{ poskoAktif.desa }} • Radius sah &le;
+                    {{ poskoAktif.radius_meter }}m
+                    <template v-if="jadwalPresensi">
+                        • Absen masuk {{ jadwalPresensi.masuk }} • Absen pulang
+                        {{ jadwalPresensi.pulang }}
+                    </template>
+                </div>
+                <template v-if="qrAktif">
+                    <div class="my-4 flex justify-center">
+                        <div class="rounded-xl border bg-white p-4 shadow-sm">
+                            <canvas ref="canvasQr" />
+                        </div>
+                    </div>
 
-            <div class="mb-2 flex items-center justify-center gap-2">
-                <v-chip
-                    :color="sisaDetik <= 5 ? 'error' : 'primary'"
-                    prepend-icon="mdi-timer-sand"
-                >
-                    Kedaluwarsa dalam {{ sisaDetik }} detik
-                </v-chip>
-                <v-btn
-                    size="small"
-                    variant="tonal"
-                    prepend-icon="mdi-refresh"
-                    :loading="memuat"
-                    @click="buatQrBaru"
-                >
-                    Putar Ulang Sekarang
-                </v-btn>
-            </div>
+                    <div class="text-sm">
+                        Pindai QR ini dari halaman
+                        <strong>Presensi Geofencing</strong> di HP Anda.
+                    </div>
+                    <div
+                        class="mx-auto mt-2 max-w-xl rounded-lg bg-muted p-2 font-mono text-xs break-all"
+                    >
+                        {{ qrAktif.url }}
+                    </div>
+                    <div
+                        class="text-caption text-medium-emphasis mt-2 print:hidden"
+                    >
+                        Diterbitkan
+                        {{ formatTanggalJam(qrAktif.diterbitkan_at) }}
+                        <template v-if="qrAktif.penerbit">
+                            oleh {{ qrAktif.penerbit }}
+                        </template>
+                    </div>
+                    <div
+                        v-if="qrAktif.berita_acara"
+                        class="text-caption mt-1 print:hidden"
+                    >
+                        Berita acara: {{ qrAktif.berita_acara }}
+                    </div>
 
-            <v-progress-linear
-                :model-value="(sisaDetik / masaBerlakuDetik) * 100"
-                :color="sisaDetik <= 5 ? 'error' : 'primary'"
-                height="8"
-                rounded
-                class="my-3"
-            />
+                    <div
+                        class="mt-4 flex flex-wrap justify-center gap-2 print:hidden"
+                    >
+                        <v-btn
+                            variant="tonal"
+                            color="primary"
+                            prepend-icon="mdi-printer"
+                            @click="cetakQr"
+                        >
+                            Cetak QR
+                        </v-btn>
+                        <v-btn
+                            variant="tonal"
+                            color="warning"
+                            prepend-icon="mdi-qrcode-edit"
+                            @click="bukaDialog"
+                        >
+                            Terbitkan QR Baru
+                        </v-btn>
+                    </div>
+                </template>
 
-            <div
-                v-if="tokenSaatIni"
-                class="rounded-lg bg-muted p-2 font-mono text-xs break-all"
-            >
-                Token: {{ tokenSaatIni }}
-            </div>
-        </v-card>
+                <div v-else class="mt-4 print:hidden">
+                    <v-btn
+                        color="primary"
+                        prepend-icon="mdi-qrcode-plus"
+                        @click="bukaDialog"
+                    >
+                        Terbitkan QR Pertama
+                    </v-btn>
+                </div>
+            </v-card>
+        </template>
+        <v-dialog v-model="dialogTerbuka" max-width="520">
+            <v-card>
+                <v-card-title>Terbitkan QR Presensi Baru</v-card-title>
+                <v-card-text>
+                    <v-alert
+                        type="warning"
+                        variant="tonal"
+                        density="compact"
+                        class="mb-3"
+                    >
+                        QR lama langsung tidak berlaku. Cetak dan tempel QR baru
+                        di posko, lalu catat alasan penerbitan pada berita
+                        acara.
+                    </v-alert>
+                    <v-textarea
+                        v-model="form.berita_acara"
+                        label="Berita acara penerbitan QR"
+                        placeholder="Contoh: QR lama rusak terkena air, diterbitkan QR pengganti."
+                        rows="3"
+                        :error-messages="form.errors.berita_acara"
+                    />
+                </v-card-text>
+                <v-card-actions>
+                    <v-spacer />
+                    <v-btn variant="text" @click="dialogTerbuka = false">
+                        Batal
+                    </v-btn>
+                    <v-btn
+                        color="primary"
+                        :loading="form.processing"
+                        :disabled="form.berita_acara.trim().length < 10"
+                        @click="terbitkan"
+                    >
+                        Terbitkan QR Baru
+                    </v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
     </div>
 </template>

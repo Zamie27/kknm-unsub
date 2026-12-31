@@ -44,10 +44,6 @@ Route::middleware(['auth', 'akunAktif'])->group(function () {
         Route::patch('kelola-anggota/{anggota}/reset-perangkat', [KelolaDataAnggotaController::class, 'resetPerangkat'])->name('kelolaAnggota.resetPerangkat');
         Route::delete('kelola-anggota/{anggota}', [KelolaDataAnggotaController::class, 'hapus'])->name('kelolaAnggota.hapus');
 
-        // Kiosk QR Dinamis Posko (PB-3)
-        Route::get('presensi-geofencing/kiosk-qr', [PresensiGeofencingController::class, 'tampilkanQr'])->name('presensiGeofencing.tampilkanQr');
-        Route::post('presensi-geofencing/buat-qr', [PresensiGeofencingController::class, 'buatTokenQr'])->name('presensiGeofencing.buatTokenQr');
-
         // CRUD Kas Posko (PB-6)
         Route::post('kelola-keuangan', [KelolaKeuanganPoskoController::class, 'simpan'])->name('kelolaKeuangan.simpan');
         Route::post('kelola-keuangan/{transaksi}', [KelolaKeuanganPoskoController::class, 'perbarui'])->name('kelolaKeuangan.perbarui');
@@ -73,7 +69,13 @@ Route::middleware(['auth', 'akunAktif'])->group(function () {
         Route::delete('galeri-kegiatan/{assetId}', [GaleriKegiatanController::class, 'hapus'])->name('galeriKegiatan.hapus');
     });
 
-    // Presensi Geofencing + Dynamic QR (PB-3)
+    // QR Presensi Statis Posko + Berita Acara (PB-3) — Admin & DPL (DPL hanya posko binaannya)
+    Route::middleware(['peran:admin,dpl'])->group(function () {
+        Route::get('presensi-geofencing/qr-posko', [PresensiGeofencingController::class, 'tampilkanQr'])->name('presensiGeofencing.tampilkanQr');
+        Route::post('presensi-geofencing/qr-posko', [PresensiGeofencingController::class, 'terbitkanQr'])->name('presensiGeofencing.terbitkanQr');
+    });
+
+    // Presensi Geofencing + QR statis posko (PB-3)
     Route::get('presensi-geofencing', [PresensiGeofencingController::class, 'tampilkan'])->name('presensiGeofencing.tampilkan');
     Route::post('presensi-geofencing/kirim', [PresensiGeofencingController::class, 'simpan'])
         ->middleware(['peran:mahasiswa,admin'])

@@ -15,29 +15,52 @@ use Illuminate\Validation\ValidationException;
 
 class LayananPresensi
 {
-    public const MASA_BERLAKU_QR_DETIK = 30;
-
     public const MASA_BERLAKU_PASSKEY_DETIK = 120;
 
     public function __construct(
         private readonly LayananHaversine $haversine,
     ) {}
 
-    public function buatTokenQr(PoskoSetting $posko, User $pembuat, string $tipe): QrToken
+    public function qrAktif(PoskoSetting $posko): ?QrToken
     {
-        QrToken::query()
+        return QrToken::query()
             ->where('posko_id', $posko->id)
-            ->where('type', $tipe)
-            ->where('expires_at', '<', now())
-            ->delete();
+            ->orderByDesc('id')
+            ->first();
+    }
 
+    public function terbitkanQr(PoskoSetting $posko, User $penerbit, string $beritaAcara): QrToken
+    {
         return QrToken::query()->create([
             'posko_id' => $posko->id,
             'token' => (string) Str::uuid(),
-            'type' => $tipe,
-            'expires_at' => now()->addSeconds(self::MASA_BERLAKU_QR_DETIK),
-            'created_by' => $pembuat->id,
+            'type' => 'statis',
+            'berita_acara' => $beritaAcara,
+            'created_by' => $penerbit->id,
         ]);
+    }
+
+    /**
+     * Rentang jam absen berlaku hari itu: masuk & pulang.
+     *
+     * @return array{masuk: array{0: Carbon, 1: Carbon}, pulang: array{0: Carbon, 1: Carbon}}
+     */
+    public function rentangWaktu(PoskoSetting $posko, CarbonInterface $sekarang): array
+    {
+        $tanggal = $sekarang->toDateString();
+        $jamMasuk = Carbon::parse($tanggal.' '.$posko->jam_masuk);
+        $jamPulang = Carbon::parse($tanggal.' '.$posko->jam_pulang);
+
+        return [
+            'masuk' => [
+                $jamMasuk->copy()->subMinutes($posko->toleransi_masuk_sebelum_menit),
+                $jamMasuk->copy()->addMinutes($posko->toleransi_masuk_sesudah_menit),
+            ],
+            'pulang' => [
+                $jamPulang->copy(),
+                $jamPulang->copy()->addMinutes($posko->toleransi_pulang_sesudah_menit),
+            ],
+        ];
     }
 
     /**
@@ -73,32 +96,17 @@ class LayananPresensi
         // 1. Validasi jendela waktu presensi ("minim jeda")
         $this->validasiJendelaWaktu($posko, $sekarang, $tipe);
 
-        // 2. Validasi Dynamic QR Token (UUID v4, 30 detik, cocok posko & tipe)
-        $qrToken = QrToken::query()
-            ->where('token', $data['token'])
-            ->first();
-
-        if (! $qrToken) {
+        // 2. Validasi QR statis posko (satu QR tercetak per posko; hanya terbitan terbaru yang sah)
+        $qrAktif = $this->qrAktif($posko);
+        if (! $qrAktif) {
             throw ValidationException::withMessages([
-                'token' => 'Token QR tidak valid atau palsu.',
+                'token' => 'Posko Anda belum memiliki QR presensi. Minta admin atau DPL menerbitkan QR.',
             ]);
         }
 
-        if ($qrToken->posko_id !== $posko->id) {
+        if (! hash_equals($qrAktif->token, $data['token'])) {
             throw ValidationException::withMessages([
-                'token' => 'Token QR bukan milik posko Anda.',
-            ]);
-        }
-
-        if ($qrToken->type !== $tipe) {
-            throw ValidationException::withMessages([
-                'token' => "Token QR ini khusus untuk presensi {$qrToken->type}, bukan {$tipe}.",
-            ]);
-        }
-
-        if ($qrToken->expires_at->isPast()) {
-            throw ValidationException::withMessages([
-                'token' => 'Token QR sudah kedaluwarsa. Silakan pindai QR terbaru di posko.',
+                'token' => 'QR presensi tidak dikenali atau sudah diperbarui. Gunakan QR terbaru yang tertempel di posko.',
             ]);
         }
 
@@ -166,7 +174,7 @@ class LayananPresensi
             $passkeyVerified = true;
         }
 
-        return DB::transaction(function () use ($user, $posko, $qrToken, $data, $tanggalHariIni, $sekarang, $tipe, $jarak, $akurasi, $deviceId, $passkeyVerified): Attendance {
+        return DB::transaction(function () use ($user, $posko, $qrAktif, $data, $tanggalHariIni, $sekarang, $tipe, $jarak, $akurasi, $deviceId, $passkeyVerified): Attendance {
             if ($user->device_id === null) {
                 $user->forceFill(['device_id' => $deviceId])->save();
             }
@@ -198,7 +206,7 @@ class LayananPresensi
                     'akurasi_meter' => $akurasi,
                     'device_id' => $deviceId,
                     'passkey_verified' => $passkeyVerified,
-                    'qr_token_id' => $qrToken->id,
+                    'qr_token_id' => $qrAktif->id,
                     'status' => $status,
                 ]);
             }
@@ -222,7 +230,7 @@ class LayananPresensi
                 'distance_meter' => $jarak,
                 'akurasi_meter' => $akurasi,
                 'passkey_verified' => $existing->passkey_verified || $passkeyVerified,
-                'qr_token_id' => $qrToken->id,
+                'qr_token_id' => $qrAktif->id,
             ]);
 
             return $existing->refresh();
@@ -231,28 +239,13 @@ class LayananPresensi
 
     private function validasiJendelaWaktu(PoskoSetting $posko, CarbonInterface $sekarang, string $tipe): void
     {
-        $tanggal = $sekarang->toDateString();
+        [$mulai, $selesai] = $this->rentangWaktu($posko, $sekarang)[$tipe];
 
-        if ($tipe === 'masuk') {
-            $jamMasuk = Carbon::parse($tanggal.' '.$posko->jam_masuk);
-            $mulai = $jamMasuk->copy()->subMinutes($posko->toleransi_masuk_sebelum_menit);
-            $selesai = $jamMasuk->copy()->addMinutes($posko->toleransi_masuk_sesudah_menit);
+        if ($sekarang->lessThan($mulai) || $sekarang->greaterThan($selesai)) {
+            $label = $tipe === 'masuk' ? 'Presensi masuk' : 'Presensi pulang';
 
-            if ($sekarang->lessThan($mulai) || $sekarang->greaterThan($selesai)) {
-                throw ValidationException::withMessages([
-                    'tipe' => "Presensi masuk hanya dibuka pukul {$mulai->format('H:i')}–{$selesai->format('H:i')}.",
-                ]);
-            }
-
-            return;
-        }
-
-        $jamPulang = Carbon::parse($tanggal.' '.$posko->jam_pulang);
-        $selesaiPulang = $jamPulang->copy()->addMinutes($posko->toleransi_pulang_sesudah_menit);
-
-        if ($sekarang->lessThan($jamPulang) || $sekarang->greaterThan($selesaiPulang)) {
             throw ValidationException::withMessages([
-                'tipe' => "Presensi pulang hanya dibuka pukul {$jamPulang->format('H:i')}–{$selesaiPulang->format('H:i')}.",
+                'tipe' => "{$label} hanya dibuka pukul {$mulai->format('H:i')}–{$selesai->format('H:i')}.",
             ]);
         }
     }

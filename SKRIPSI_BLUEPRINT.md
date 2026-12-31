@@ -62,7 +62,7 @@ _Tujuan_: Membangun fondasi sistem (Autentikasi), struktur anggota posko, dan fi
     - _Tasks_: (1) Membuat CRUD Struktur Organisasi/Divisi & Konfigurasi Posko; (2) Membuat `Controller` Manajemen Anggota.
 - **`PB-3` (Presensi — 4 hari)**:
     - _Story_: Sebagai mahasiswa, saya dapat memindai QR code dan memvalidasi posisi GPS saya di dalam posko.
-    - _Tasks_: (1) Integrasi `Leaflet.js` & rumus `Haversine`; (2) Generator Dynamic QR Code (UUID v4); (3) Pengujian penolakan batas radius 50m.
+    - _Tasks_: (1) Integrasi `Leaflet.js` & rumus `Haversine`; (2) QR statis per posko dicetak & ditempel, penerbitan ulang oleh admin/DPL dengan berita acara (UUID v4); (3) Pengujian penolakan batas radius 50m.
 
 ### Sprint 2 — Logbook Harian & Pengawasan DPL (7 Hari Estimasi)
 
@@ -113,7 +113,7 @@ _Tujuan_: Membangun fitur koordinasi lintas divisi (_Planning_) dan galeri dokum
 | :----------: | :----------------------------- | :--------------------------------------------------------------------------------------- |
 | **SRS-F-01** | Mahasiswa, Pengurus Posko, DPL | Sistem dapat memproses pendaftaran akun dan autentikasi pengguna.                        |
 | **SRS-F-02** | Pengurus Posko                 | Sistem dapat mengelola konfigurasi pengaturan posko (Lat/Long, radius, jam operasional). |
-| **SRS-F-03** | Mahasiswa, Pengurus Posko      | Sistem dapat memproses rekam presensi _geofencing_ GPS (+ Dynamic QR Code).              |
+| **SRS-F-03** | Mahasiswa, Pengurus Posko      | Sistem dapat memproses rekam presensi _geofencing_ GPS (+ QR statis posko).              |
 | **SRS-F-04** | Mahasiswa, Pengurus Posko, DPL | Sistem dapat mengelola data _logbook_ harian.                                            |
 | **SRS-F-05** | Pengurus Posko                 | Sistem dapat mengelola data tagihan iuran kas (`CashDue`).                               |
 | **SRS-F-06** | Mahasiswa, Pengurus Posko, DPL | Sistem dapat mengelola data berkas program kerja dan laporan.                            |
@@ -169,7 +169,7 @@ Tabel-tabel berikut menjadi acuan _Migrations_, _Eloquent Models_, dan _Class Di
 2. `divisions` (`id`, `name`, `description`)
 3. `users` (`id`, `name`, `email`, `npm_or_nidn`, `password`, `custom_role_id`, `division_id`, `is_verified`)
 4. `posko_settings` (`id`, `nama_posko`, `desa`, `kecamatan`, `latitude`, `longitude`, `radius_meter`, `jam_masuk`, `jam_pulang`)
-5. `qr_tokens` (`id`, `token` [UUID v4], `type` [masuk/pulang], `expires_at`, `created_by`)
+5. `qr_tokens` (`id`, `posko_id`, `token` [UUID v4], `type`, `berita_acara`, `expires_at` [nullable], `created_by`)
 6. `attendances` (`id`, `user_id`, `date`, `check_in_at`, `check_out_at`, `latitude`, `longitude`, `distance_meter`, `qr_token_id`, `status`)
 7. `logbooks` (`id`, `user_id`, `date`, `title`, `activity_description`, `verification_status` [pending/approved/rejected], `dpl_note`, `verified_by`, `verified_at`)
 8. `finances` (`id`, `type` [income/expense], `amount`, `category`, `description`, `transaction_date`, `receipt_object_key` [MinIO], `created_by`)
@@ -185,7 +185,7 @@ Tabel-tabel berikut menjadi acuan _Migrations_, _Eloquent Models_, dan _Class Di
 
 1. **Alpha Testing (_Black Box_ — Equivalence Partitioning & BVA)**:
     - **Geofencing (BVA)**: Uji jarak `49m` (diterima), `50m` (batas diterima), `51m` (ditolak).
-    - **Dynamic QR**: Uji token valid aktif, token kadaluarsa, dan token palsu.
+    - **QR Statis Posko**: Uji token QR aktif posko, token QR lama setelah diterbitkan QR baru (berita acara), dan token palsu.
     - **Upload MinIO & Immich (EP)**: Uji format valid (`PDF/DOCX/XLSX/PPTX` untuk MinIO; `JPG/PNG/MP4` untuk Immich), format terlarang (`.exe/.php` ditolak), dan ukuran melebihi batas maksimal.
     - **Kalkulasi Kas & Iuran**: Uji akurasi saldo masuk/keluar dan perubahan status lunas `cash_due_user`.
 2. **Beta Testing (UAT Skala Likert — Purposive Sampling)**:

@@ -222,3 +222,10 @@
     --fc-classic-button-strong: #0d9488;
     --fc-classic-button-strong-border: #0d9488;
 }
+/* Cetak QR presensi posko: sembunyikan kerangka aplikasi */
+@media print {
+    [data-slot='sidebar'],
+    header {
+        display: none !important;
+    }
+}

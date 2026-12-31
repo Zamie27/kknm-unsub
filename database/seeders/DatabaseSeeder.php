@@ -6,9 +6,11 @@ use App\Models\CustomRole;
 use App\Models\Division;
 use App\Models\PoskoSetting;
 use App\Models\ProgramKerja;
+use App\Models\QrToken;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -43,10 +45,10 @@ class DatabaseSeeder extends Seeder
                 'longitude' => 107.7982000,
                 'radius_meter' => 50,
                 'jam_masuk' => '08:00:00',
-                'jam_pulang' => '16:00:00',
-                'toleransi_masuk_sebelum_menit' => 15,
-                'toleransi_masuk_sesudah_menit' => 30,
-                'toleransi_pulang_sesudah_menit' => 30,
+                'jam_pulang' => '19:00:00',
+                'toleransi_masuk_sebelum_menit' => 120,
+                'toleransi_masuk_sesudah_menit' => 60,
+                'toleransi_pulang_sesudah_menit' => 180,
                 'batas_akurasi_gps_meter' => 100,
                 'wajib_passkey' => false,
             ],
@@ -62,10 +64,10 @@ class DatabaseSeeder extends Seeder
                 'longitude' => 107.7654000,
                 'radius_meter' => 50,
                 'jam_masuk' => '08:00:00',
-                'jam_pulang' => '16:00:00',
-                'toleransi_masuk_sebelum_menit' => 15,
-                'toleransi_masuk_sesudah_menit' => 30,
-                'toleransi_pulang_sesudah_menit' => 30,
+                'jam_pulang' => '19:00:00',
+                'toleransi_masuk_sebelum_menit' => 120,
+                'toleransi_masuk_sesudah_menit' => 60,
+                'toleransi_pulang_sesudah_menit' => 180,
                 'batas_akurasi_gps_meter' => 100,
                 'wajib_passkey' => false,
             ],
@@ -91,7 +93,7 @@ class DatabaseSeeder extends Seeder
             ['description' => 'Koordinasi program kerja dan dokumentasi Posko Cijambe.'],
         );
 
-        User::query()->updateOrCreate(
+        $admin = User::query()->updateOrCreate(
             ['email' => 'admin@kknm.unsub.ac.id'],
             [
                 'name' => 'Muhammad Ridho Al Zamzami',
@@ -103,6 +105,19 @@ class DatabaseSeeder extends Seeder
                 'is_verified' => true,
             ],
         );
+
+        // Satu QR statis per posko untuk dicetak & ditempel di posko (PB-3)
+        foreach ([$posko1, $posko2] as $posko) {
+            if ($posko->qrTokens()->doesntExist()) {
+                QrToken::query()->create([
+                    'posko_id' => $posko->id,
+                    'token' => (string) Str::uuid(),
+                    'type' => 'statis',
+                    'berita_acara' => 'Penerbitan awal QR presensi posko untuk dicetak dan ditempel di posko.',
+                    'created_by' => $admin->id,
+                ]);
+            }
+        }
 
         User::query()->updateOrCreate(
             ['email' => 'mahasiswa@kknm.unsub.ac.id'],
